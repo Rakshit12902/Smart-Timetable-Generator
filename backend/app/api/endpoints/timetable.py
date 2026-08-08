@@ -1,0 +1,192 @@
+import uuid
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.future import select
+from sqlalchemy import delete, and_
+from typing import List, Dict, Any, Optional
+from pydantic import BaseModel
+from uuid import UUID
+from app.database import get_db
+from app.models.timetable import TimetableEntry
+from app.models.scheduling import CourseAllocation
+from app.models.core import Section
+from app.models.faculty import Faculty
+from app.models.infrastructure import Subject, Room
+from app.models.notification import Notification
+from app.scheduler.engine import generate_timetable
+from app.services.sms_service import SMSService
+
+router = APIRouter()
+
+class GenerateRequest(BaseModel):
+    semester_id: Optional[UUID] = None
+    section_id: Optional[UUID] = None
+    solver_time_limit: Optional[int] = 120
+    send_sms: Optional[bool] = False
+
+@router.post("/generate")
+async def trigger_generation(req: GenerateRequest, db: AsyncSession = Depends(get_db)):
+    # 1. Fetch data
+    
+    alloc_query = select(CourseAllocation).where(CourseAllocation.deleted_at == None)
+    if req.semester_id:
+        alloc_query = alloc_query.where(CourseAllocation.semester_id == req.semester_id)
+    if req.section_id:
+        alloc_query = alloc_query.where(CourseAllocation.section_id == req.section_id)
+        
+    allocations_result = await db.execute(alloc_query)
+    allocations = allocations_result.scalars().all()
+    
+    rooms_result = await db.execute(select(Room).where(Room.deleted_at == None))
+    rooms = rooms_result.scalars().all()
+    
+    sections_result = await db.execute(select(Section).where(Section.deleted_at == None))
+    sections = sections_result.scalars().all()
+    
+    if not allocations:
+        raise HTTPException(status_code=400, detail="No course allocations found to schedule.")
+    if not rooms:
+        raise HTTPException(status_code=400, detail="No rooms available to host classes.")
+        
+    # Serialize for engine
+    alloc_data = []
+    for a in allocations:
+        subject_result = await db.execute(select(Subject).where(Subject.id == a.subject_id))
+        subject = subject_result.scalars().first()
+        alloc_data.append({
+            "id": str(a.id),
+            "faculty_id": str(a.faculty_id),
+            "section_id": str(a.section_id),
+            "subject_id": str(a.subject_id),
+            "weekly_hours": subject.weekly_theory_hours if subject else 1
+        })
+    room_data = [{"id": str(r.id), "capacity": r.capacity, "type": r.type} for r in rooms]
+    section_data = [{"id": str(s.id), "student_strength": s.student_strength} for s in sections]
+    
+    existing_schedules = []
+    if req.semester_id or req.section_id:
+        # Fetch existing timetable entries that we are NOT overwriting
+        # (e.g. other semesters, or other sections in the same semester)
+        conds = [TimetableEntry.deleted_at == None]
+        
+        if req.section_id:
+            # We are generating for a specific section, so ALL other sections' entries are existing schedules
+            # Wait, TimetableEntry doesn't have section_id directly, it has allocation_id.
+            # Let's fetch all active entries and then filter by allocation in python, or join.
+            pass
+        elif req.semester_id:
+            conds.append(TimetableEntry.semester_id != req.semester_id)
+            
+        existing_result = await db.execute(select(TimetableEntry).where(and_(*conds)))
+        existing_entries = existing_result.scalars().all()
+        for e in existing_entries:
+            # Need faculty_id and section_id. It's on CourseAllocation
+            a_result = await db.execute(select(CourseAllocation).where(CourseAllocation.id == e.allocation_id))
+            a = a_result.scalars().first()
+            if a:
+                if req.section_id and a.section_id == req.section_id:
+                    # Skip. We will be overwriting these entries.
+                    continue
+                existing_schedules.append({
+                    "faculty_id": str(a.faculty_id),
+                    "room_id": str(e.room_id),
+                    "day_of_week": e.day_of_week,
+                    "start_time": e.start_time
+                })
+    
+    try:
+        results = generate_timetable(
+            alloc_data, 
+            room_data, 
+            section_data, 
+            existing_schedules, 
+            solver_time_limit=req.solver_time_limit
+        )
+        
+        # Clear existing timetable for this scope
+        if req.section_id:
+            # To delete by section_id, we must find which entries correspond to the section
+            # by joining CourseAllocation or querying allocations first
+            del_allocs = await db.execute(select(CourseAllocation.id).where(CourseAllocation.section_id == req.section_id))
+            del_alloc_ids = del_allocs.scalars().all()
+            if del_alloc_ids:
+                await db.execute(delete(TimetableEntry).where(TimetableEntry.allocation_id.in_(del_alloc_ids)))
+        elif req.semester_id:
+            await db.execute(delete(TimetableEntry).where(TimetableEntry.semester_id == req.semester_id))
+        else:
+            await db.execute(delete(TimetableEntry))
+        
+        # Save new entries
+        for r in results:
+            entry = TimetableEntry(
+                institution_id=allocations[0].institution_id, 
+                semester_id=allocations[0].semester_id,       
+                allocation_id=uuid.UUID(r["allocation_id"]),
+                room_id=uuid.UUID(r["room_id"]),
+                day_of_week=r["day_of_week"],
+                start_time=r["start_time"],
+                end_time=r["end_time"]
+            )
+            db.add(entry)
+            
+        # Create a notification for all users
+        notification = Notification(
+            recipient_id="All",
+            title="New Timetable Published",
+            message="The administrator has published a new AI-generated timetable. Please check your dashboard for updates."
+        )
+        db.add(notification)
+            
+        await db.commit()
+        
+        # Trigger SMS if requested
+        if req.send_sms:
+            context_name = "your program"
+            if req.section_id:
+                context_name = "your specific section"
+            elif req.semester_id:
+                context_name = "your semester"
+            SMSService.send_timetable_alert(context_name=context_name)
+        
+        return {"message": "Timetable generated successfully", "entries_created": len(results)}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+@router.get("/")
+async def get_timetable(db: AsyncSession = Depends(get_db)):
+    entries_result = await db.execute(select(TimetableEntry).where(TimetableEntry.deleted_at == None))
+    entries = entries_result.scalars().all()
+    
+    result = []
+    for entry in entries:
+        alloc_result = await db.execute(select(CourseAllocation).where(CourseAllocation.id == entry.allocation_id))
+        alloc = alloc_result.scalars().first()
+        if not alloc: continue
+        
+        subject_result = await db.execute(select(Subject).where(Subject.id == alloc.subject_id))
+        subject = subject_result.scalars().first()
+        
+        faculty_result = await db.execute(select(Faculty).where(Faculty.id == alloc.faculty_id))
+        faculty = faculty_result.scalars().first()
+        
+        room_result = await db.execute(select(Room).where(Room.id == entry.room_id))
+        room = room_result.scalars().first()
+        
+        section_result = await db.execute(select(Section).where(Section.id == alloc.section_id))
+        section = section_result.scalars().first()
+        
+        result.append({
+            "id": str(entry.id),
+            "day_of_week": entry.day_of_week,
+            "start_time": entry.start_time.strftime("%H:%M"),
+            "end_time": entry.end_time.strftime("%H:%M"),
+            "room": room.room_number if room else "Unknown",
+            "subject": subject.name if subject else "Unknown",
+            "faculty": f"{faculty.first_name} {faculty.last_name}" if faculty else "Unknown",
+            "section": section.name if section else "Unknown",
+            "faculty_id": str(faculty.id) if faculty else None,
+            "section_id": str(section.id) if section else None,
+            "semester_id": str(entry.semester_id) if entry.semester_id else None
+        })
+        
+    return result
