@@ -41,6 +41,7 @@ class Subject(Base):
     credits = Column(Integer, nullable=False)
     weekly_theory_hours = Column(Integer, default=0)
     weekly_lab_hours = Column(Integer, default=0)
+    lab_block_size = Column(Integer, default=2)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     deleted_at = Column(DateTime, nullable=True)

@@ -25,6 +25,8 @@ class Faculty(Base):
     specialization = Column(String(255), nullable=True)
     min_weekly_hours = Column(Integer, default=0)
     max_weekly_hours = Column(Integer, default=40)
+    max_daily_hours = Column(Integer, default=5)
+    max_consecutive_hours = Column(Integer, default=2)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     deleted_at = Column(DateTime, nullable=True)

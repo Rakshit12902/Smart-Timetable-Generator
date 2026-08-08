@@ -38,29 +38,45 @@ def generate_timetable(
     # x[allocation_id, day, slot, room_id] = True/False
     x = {}
     for alloc in allocations:
+        is_lab = alloc.get('is_lab', False) or alloc.get('lab_block_size', 1) > 1
+        sec_size = section_strength.get(alloc['section_id'], 0)
+        
         for d, day in enumerate(DAYS):
             for s, slot in enumerate(TIMESLOTS):
                 for r in rooms:
-                    # Filter by capacity
-                    if room_capacity[r['id']] < section_strength.get(alloc['section_id'], 0):
-                        continue
+                    r_cap = room_capacity[r['id']]
+                    r_type = str(r.get('type', '')).lower()
                     
-                    # Room type matching (if room type is specified and matching type exists)
-                    # For theory classes, prefer Theory/Classroom rooms over Labs if available
+                    if is_lab:
+                        # For labs, prefer lab rooms.
+                        # If lab rooms exist, use lab rooms with capacity >= 30 (to accommodate lab batches)
+                        lab_rooms = [rm for rm in rooms if 'lab' in str(rm.get('type', '')).lower()]
+                        if lab_rooms:
+                            if 'lab' not in r_type:
+                                continue
+                            if r_cap < min(sec_size, 30):
+                                continue
+                        else:
+                            if r_cap < sec_size:
+                                continue
+                    else:
+                        # For theory classes, require room capacity >= section size
+                        if r_cap < sec_size:
+                            continue
+
                     x[(alloc['id'], d, s, r['id'])] = model.NewBoolVar(
                         f"x_a{alloc['id']}_d{d}_s{s}_r{r['id']}"
                     )
     
     # 2. Hard Constraints
     
-    # A. Each allocation (which represents a specific subject assigned to a section)
-    # needs to be taught a certain number of times per week. 
-    # Let's schedule it exactly `weekly_hours` times per week.
+    # A. Each allocation needs to be taught a certain number of times per week.
     for alloc in allocations:
         weekly_hours = alloc.get('weekly_hours', 1)
-        # Cannot be more than 5 since we only have 5 days, and we want to spread it out.
-        # But if it's > 5, this will just schedule multiple times a day if we don't restrict it.
-        # Let's enforce exactly 'weekly_hours' total slots per week.
+        lab_block_size = alloc.get('lab_block_size', 2 if alloc.get('is_lab') else 1)
+        is_lab = alloc.get('is_lab', False) or lab_block_size > 1
+        
+        # Total slots per week
         model.Add(
             sum(
                 x[(alloc['id'], d, s, r['id'])]
@@ -71,27 +87,50 @@ def generate_timetable(
             ) == weekly_hours
         )
         
-        # Soft-ish Hard constraint: Try not to schedule the same subject for the same section more than once a day.
-        # If weekly_hours > 5, we have to allow multiple per day, but if <= 5, let's limit to 1 per day.
-        max_per_day = 1 if weekly_hours <= 5 else 2
-        for d in range(len(DAYS)):
-            model.Add(
-                sum(
-                    x[(alloc['id'], d, s, r['id'])]
-                    for s in range(len(TIMESLOTS))
-                    for r in rooms
-                    if (alloc['id'], d, s, r['id']) in x
-                ) <= max_per_day
-            )
+        if is_lab and lab_block_size == 2:
+            # Continuous 2-hour lab block constraint:
+            # Valid start slots for a 2-hour block are 0, 2, 4 (so they don't cross breaks)
+            valid_start_slots = [0, 2, 4]
+            
+            # Non-start slots cannot initiate a block independently
+            for d in range(len(DAYS)):
+                for r in rooms:
+                    for s in range(len(TIMESLOTS)):
+                        if (alloc['id'], d, s, r['id']) in x:
+                            if s not in valid_start_slots and (s - 1) not in valid_start_slots:
+                                # Slot cannot be used if it's not a valid start nor part of a block
+                                model.Add(x[(alloc['id'], d, s, r['id'])] == 0)
+                
+                # For each valid start slot s, if slot s is used in room r, then slot s+1 MUST be used in the SAME room r
+                for s in valid_start_slots:
+                    s_next = s + 1
+                    for r in rooms:
+                        if (alloc['id'], d, s, r['id']) in x and (alloc['id'], d, s_next, r['id']) in x:
+                            model.Add(x[(alloc['id'], d, s, r['id'])] == x[(alloc['id'], d, s_next, r['id'])])
+                        elif (alloc['id'], d, s, r['id']) in x:
+                            model.Add(x[(alloc['id'], d, s, r['id'])] == 0)
+                            
+        else:
+            # Soft-ish Hard constraint for normal theory classes: avoid scheduling same subject for same section multiple times per day if weekly_hours <= 5
+            max_per_day = 1 if weekly_hours <= 5 else 2
+            for d in range(len(DAYS)):
+                model.Add(
+                    sum(
+                        x[(alloc['id'], d, s, r['id'])]
+                        for s in range(len(TIMESLOTS))
+                        for r in rooms
+                        if (alloc['id'], d, s, r['id']) in x
+                    ) <= max_per_day
+                )
         
-    # B. Faculty No-Overlap
-    # A faculty member can only be in one room at one time.
+    # B. Faculty No-Overlap & Max 2 Consecutive Hours Limit
     faculty_allocs = collections.defaultdict(list)
     for alloc in allocations:
         faculty_allocs[alloc['faculty_id']].append(alloc['id'])
         
     for f_id, alloc_ids in faculty_allocs.items():
         for d in range(len(DAYS)):
+            # B1. No overlap per slot
             for s in range(len(TIMESLOTS)):
                 model.AddAtMostOne(
                     x[(a_id, d, s, r['id'])]
@@ -99,9 +138,20 @@ def generate_timetable(
                     for r in rooms
                     if (a_id, d, s, r['id']) in x
                 )
-                
+            
+            # B2. Strict Max 2 Consecutive Hours Limit (No 3 consecutive slots allowed)
+            for s in range(len(TIMESLOTS) - 2):
+                model.Add(
+                    sum(
+                        x[(a_id, d, s + offset, r['id'])]
+                        for offset in range(3)
+                        for a_id in alloc_ids
+                        for r in rooms
+                        if (a_id, d, s + offset, r['id']) in x
+                    ) <= 2
+                )
+
     # C. Section No-Overlap
-    # A section can only be in one room at one time.
     section_allocs = collections.defaultdict(list)
     for alloc in allocations:
         section_allocs[alloc['section_id']].append(alloc['id'])
@@ -117,7 +167,6 @@ def generate_timetable(
                 )
 
     # D. Room No-Overlap
-    # A room can only host one class at one time.
     for r in rooms:
         for d in range(len(DAYS)):
             for s in range(len(TIMESLOTS)):

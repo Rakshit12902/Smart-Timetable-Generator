@@ -53,12 +53,18 @@ async def trigger_generation(req: GenerateRequest, db: AsyncSession = Depends(ge
     for a in allocations:
         subject_result = await db.execute(select(Subject).where(Subject.id == a.subject_id))
         subject = subject_result.scalars().first()
+        is_lab = bool(subject and (subject.type in ['Practical', 'Lab'] or getattr(subject, 'weekly_lab_hours', 0) > 0))
+        weekly_hours = (subject.weekly_lab_hours if (is_lab and getattr(subject, 'weekly_lab_hours', 0) > 0) else getattr(subject, 'weekly_theory_hours', 1)) if subject else 1
+        if weekly_hours == 0:
+            weekly_hours = 1
         alloc_data.append({
             "id": str(a.id),
             "faculty_id": str(a.faculty_id),
             "section_id": str(a.section_id),
             "subject_id": str(a.subject_id),
-            "weekly_hours": subject.weekly_theory_hours if subject else 1
+            "weekly_hours": weekly_hours,
+            "is_lab": is_lab,
+            "lab_block_size": getattr(subject, 'lab_block_size', 2) if is_lab else 1
         })
     room_data = [{"id": str(r.id), "capacity": r.capacity, "type": r.type} for r in rooms]
     section_data = [{"id": str(s.id), "student_strength": s.student_strength} for s in sections]
