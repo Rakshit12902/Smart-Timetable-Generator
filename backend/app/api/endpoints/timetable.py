@@ -192,7 +192,8 @@ async def get_timetable(db: AsyncSession = Depends(get_db)):
             "section": section.name if section else "Unknown",
             "faculty_id": str(faculty.id) if faculty else None,
             "section_id": str(section.id) if section else None,
-            "semester_id": str(entry.semester_id) if entry.semester_id else None
+            "semester_id": str(entry.semester_id) if entry.semester_id else None,
+            "room_id": str(room.id) if room else None
         })
         
     return result

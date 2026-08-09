@@ -6,7 +6,7 @@ interface AuthState {
   role: Role;
   contextId: string | null;
   contextName: string | null;
-  setAuth: (role: Role, contextId?: string, contextName?: string) => void;
+  setAuth: (role: Role, contextId?: string | null, contextName?: string | null) => void;
   logout: () => void;
 }
 
