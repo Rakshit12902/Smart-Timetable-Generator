@@ -5,3 +5,19 @@ from .infrastructure import Building, Room, Subject
 from .scheduling import CourseAllocation
 from app.models.timetable import TimetableEntry
 from app.models.notification import Notification
+from app.models.faculty_preferences import FacultyPreference
+
+# Expose models for Alembic base
+__all__ = [
+    "User",
+    "Department",
+    "Semester",
+    "Section",
+    "Room",
+    "Subject",
+    "Faculty",
+    "CourseAllocation",
+    "TimetableEntry",
+    "Notification",
+    "FacultyPreference",
+]

@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from app.api.endpoints import departments, programs, faculty, rooms, subjects, academic, allocations, timetable, notifications, ical
+from app.api.endpoints import departments, programs, faculty, rooms, subjects, academic, allocations, timetable, notifications, ical, preferences
 
 api_router = APIRouter()
 api_router.include_router(departments.router, prefix="/departments", tags=["departments"])
@@ -12,3 +12,4 @@ api_router.include_router(allocations.router, prefix="/allocations", tags=["allo
 api_router.include_router(timetable.router, prefix="/timetable", tags=["Timetable"])
 api_router.include_router(ical.router, prefix="/timetable/ical", tags=["iCal Sync"])
 api_router.include_router(notifications.router, prefix="/notifications", tags=["Notifications"])
+api_router.include_router(preferences.router, prefix="/preferences", tags=["Preferences"])

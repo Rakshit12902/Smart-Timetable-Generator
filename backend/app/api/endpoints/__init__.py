@@ -1,1 +1,1 @@
-# Empty init file
+from . import departments, programs, faculty, rooms, subjects, academic, allocations, timetable, notifications, ical, preferences

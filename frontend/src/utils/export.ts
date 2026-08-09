@@ -162,14 +162,14 @@ export const exportMasterBatchPDF = (
 
     doc.setFontSize(10);
     doc.setFont('helvetica', 'normal');
-    doc.text(`MASTER TIMETABLE COMPILATION — Section: ${sec.name}`, 14, 19);
+    doc.text(`MASTER TIMETABLE COMPILATION — Section: ${sec.displayName || sec.name}`, 14, 19);
 
     doc.setFontSize(9);
     doc.text(`Academic Session: ${headerConfig.academicSession || '2026-2027'}`, 283, 12, { align: 'right' });
     doc.text(`Page ${idx + 1} of ${sections.length}`, 283, 19, { align: 'right' });
 
     // Table Data for this section
-    const secData = allTimetableData.filter(e => e.section_id === sec.id || e.section === sec.name);
+    const secData = allTimetableData.filter(e => e.section_id === sec.id);
     const head = [['DAYS', ...times.map(t => `${t.start} - ${t.end}`)]];
     const body: any[] = [];
 

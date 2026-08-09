@@ -55,12 +55,12 @@ export default function ExportModal({
 
   const getFilteredData = () => {
     if (activeTab === 'Master') return timetableData;
-    if (!selectedId) return timetableData;
+    if (!selectedId) return [];
 
     return timetableData.filter(e => {
-      if (activeTab === 'Section') return e.section_id === selectedId || e.section === selectedId;
-      if (activeTab === 'Faculty') return e.faculty_id === selectedId || e.faculty === selectedId;
-      if (activeTab === 'Room') return e.room_id === selectedId || e.room === selectedId;
+      if (activeTab === 'Section') return e.section_id === selectedId;
+      if (activeTab === 'Faculty') return e.faculty_id === selectedId;
+      if (activeTab === 'Room') return e.room_id === selectedId;
       return true;
     });
   };
@@ -83,7 +83,29 @@ export default function ExportModal({
 
   const handleDownloadPDF = () => {
     if (activeTab === 'Master') {
-      exportMasterBatchPDF(sections, timetableData, headerConfig);
+      const enrichedSections = [...sections]
+        .filter(sec => {
+          // Check if it matches selected program and semester
+          if (selectedSemesterId && sec.semester_id !== selectedSemesterId) return false;
+          if (selectedProgramId) {
+            const sem = semesters.find(s => s.id === sec.semester_id);
+            if (!sem || sem.program_id !== selectedProgramId) return false;
+          }
+          // Only include if it has timetable data
+          return timetableData.some(e => e.section_id === sec.id);
+        })
+        .map(sec => {
+          const sem = semesters.find(s => s.id === sec.semester_id);
+          return {
+            ...sec,
+            displayName: sem ? `${sec.name} (Semester ${sem.semester_number})` : sec.name,
+            semester_number: sem ? sem.semester_number : 999
+          };
+        }).sort((a, b) => {
+          if (a.semester_number !== b.semester_number) return a.semester_number - b.semester_number;
+          return a.name.localeCompare(b.name);
+        });
+      exportMasterBatchPDF(enrichedSections, timetableData, headerConfig);
     } else {
       const data = getFilteredData();
       exportCustomPDF(data, headerConfig, activeTab, getTargetName());
@@ -157,50 +179,50 @@ export default function ExportModal({
             </div>
           </div>
 
-          {/* Specific Target Selection */}
+          {/* Filtering & Target Selection */}
+          {(activeTab === 'Section' || activeTab === 'Master') && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+              <div>
+                <label className="block text-[11px] font-extrabold uppercase tracking-wider text-outline mb-1.5">
+                  Filter by Program
+                </label>
+                <SearchableSelect
+                  value={selectedProgramId}
+                  onChange={(val) => {
+                    setSelectedProgramId(val);
+                    setSelectedSemesterId('');
+                    setSelectedId('');
+                  }}
+                  options={[
+                    { value: '', label: 'All Programs' },
+                    ...programs.map(p => ({ value: p.id, label: p.name }))
+                  ]}
+                  placeholder="Filter by Program..."
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-extrabold uppercase tracking-wider text-outline mb-1.5">
+                  Filter by Semester
+                </label>
+                <SearchableSelect
+                  value={selectedSemesterId}
+                  onChange={(val) => {
+                    setSelectedSemesterId(val);
+                    setSelectedId('');
+                  }}
+                  disabled={!selectedProgramId}
+                  options={[
+                    { value: '', label: 'All Semesters' },
+                    ...semesters.filter(s => s.program_id === selectedProgramId).map(s => ({ value: s.id, label: `Sem ${s.semester_number}` }))
+                  ]}
+                  placeholder="Filter by Semester..."
+                />
+              </div>
+            </div>
+          )}
+
           {activeTab !== 'Master' && (
             <div className="space-y-4">
-              {activeTab === 'Section' && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-[11px] font-extrabold uppercase tracking-wider text-outline mb-1.5">
-                      Select Program
-                    </label>
-                    <SearchableSelect
-                      value={selectedProgramId}
-                      onChange={(val) => {
-                        setSelectedProgramId(val);
-                        setSelectedSemesterId('');
-                        setSelectedId('');
-                      }}
-                      options={[
-                        { value: '', label: 'All Programs' },
-                        ...programs.map(p => ({ value: p.id, label: p.name }))
-                      ]}
-                      placeholder="Filter by Program..."
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-extrabold uppercase tracking-wider text-outline mb-1.5">
-                      Select Semester
-                    </label>
-                    <SearchableSelect
-                      value={selectedSemesterId}
-                      onChange={(val) => {
-                        setSelectedSemesterId(val);
-                        setSelectedId('');
-                      }}
-                      disabled={!selectedProgramId}
-                      options={[
-                        { value: '', label: 'All Semesters' },
-                        ...semesters.filter(s => s.program_id === selectedProgramId).map(s => ({ value: s.id, label: `Sem ${s.semester_number}` }))
-                      ]}
-                      placeholder="Filter by Semester..."
-                    />
-                  </div>
-                </div>
-              )}
-              
               <div>
                 <label className="block text-[11px] font-extrabold uppercase tracking-wider text-outline mb-1.5">
                   Select Specific {activeTab}

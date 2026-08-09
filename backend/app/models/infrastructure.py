@@ -24,6 +24,7 @@ class Room(Base):
     type = Column(String(50)) # Theory, Laboratory, Seminar
     has_projector = Column(Boolean, default=False)
     has_smart_board = Column(Boolean, default=False)
+    building_name = Column(String(100), nullable=True)
     department_id = Column(UUID(as_uuid=True), ForeignKey('departments.id'), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

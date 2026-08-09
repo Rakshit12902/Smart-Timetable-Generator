@@ -11,6 +11,7 @@ from app.models.timetable import TimetableEntry
 from app.models.scheduling import CourseAllocation
 from app.models.core import Section
 from app.models.faculty import Faculty
+from app.models.faculty_preferences import FacultyPreference
 from app.models.infrastructure import Subject, Room
 from app.models.notification import Notification
 from app.scheduler.engine import generate_timetable
@@ -100,12 +101,24 @@ async def trigger_generation(req: GenerateRequest, db: AsyncSession = Depends(ge
                     "start_time": e.start_time
                 })
     
+    prefs_result = await db.execute(select(FacultyPreference))
+    preferences = prefs_result.scalars().all()
+    pref_data = {
+        str(p.faculty_id): {
+            "max_daily_hours": p.max_daily_hours,
+            "max_consecutive_hours": p.max_consecutive_hours,
+            "preferred_slots": p.preferred_slots,
+            "unpreferred_slots": p.unpreferred_slots
+        } for p in preferences
+    }
+    
     try:
         results = generate_timetable(
             alloc_data, 
             room_data, 
             section_data, 
-            existing_schedules, 
+            existing_schedules,
+            pref_data,
             solver_time_limit=req.solver_time_limit
         )
         

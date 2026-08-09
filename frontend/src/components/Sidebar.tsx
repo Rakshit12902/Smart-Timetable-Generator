@@ -29,6 +29,7 @@ export default function Sidebar() {
       return [
         { icon: LayoutDashboard, label: 'Dashboard', path: '/dashboard' },
         { icon: CalendarDays, label: 'My Timetable', path: '/timetable' },
+        { icon: Settings, label: 'My Preferences', path: '/preferences' },
         { icon: Settings, label: 'Settings', path: '/settings' },
       ];
     } else {
