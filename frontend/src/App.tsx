@@ -12,6 +12,7 @@ import Allocations from './pages/Allocations';
 import Timetable from './pages/Timetable';
 import Settings from './pages/Settings';
 import Preferences from './pages/Preferences';
+import SwapRequests from './pages/SwapRequests';
 
 function App() {
   return (
@@ -34,6 +35,7 @@ function App() {
           <Route path="/timetable" element={<Timetable />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/preferences" element={<Preferences />} />
+          <Route path="/swaps" element={<SwapRequests />} />
           {/* Add other routes here as they are built */}
         </Route>
       </Routes>

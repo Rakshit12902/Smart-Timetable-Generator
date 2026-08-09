@@ -16,6 +16,7 @@ from app.models.infrastructure import Subject, Room
 from app.models.notification import Notification
 from app.scheduler.engine import generate_timetable
 from app.services.sms_service import SMSService
+from app.scheduler.validation import validate_move
 
 router = APIRouter()
 
@@ -24,6 +25,17 @@ class GenerateRequest(BaseModel):
     section_id: Optional[UUID] = None
     solver_time_limit: Optional[int] = 120
     send_sms: Optional[bool] = False
+
+class MoveValidateRequest(BaseModel):
+    entry_id: str
+    new_room_id: str
+    new_day: str
+    new_start_time: str
+    new_end_time: str
+
+class SwapDirectRequest(BaseModel):
+    source_entry_id: str
+    target_entry_id: str
 
 @router.post("/generate")
 async def trigger_generation(req: GenerateRequest, db: AsyncSession = Depends(get_db)):
@@ -168,6 +180,96 @@ async def trigger_generation(req: GenerateRequest, db: AsyncSession = Depends(ge
             SMSService.send_timetable_alert(context_name=context_name)
         
         return {"message": "Timetable generated successfully", "entries_created": len(results)}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+@router.post("/validate-move")
+async def validate_timetable_move(req: MoveValidateRequest, db: AsyncSession = Depends(get_db)):
+    try:
+        conflicts = await validate_move(
+            db, 
+            req.entry_id, 
+            req.new_room_id, 
+            req.new_day, 
+            req.new_start_time
+        )
+        return {"valid": len(conflicts) == 0, "conflicts": conflicts}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+@router.put("/move")
+async def move_timetable_entry(req: MoveValidateRequest, db: AsyncSession = Depends(get_db)):
+    try:
+        entry_query = await db.execute(select(TimetableEntry).where(TimetableEntry.id == uuid.UUID(req.entry_id)))
+        entry = entry_query.scalars().first()
+        if not entry:
+            raise HTTPException(status_code=404, detail="Entry not found")
+            
+        entry.room_id = uuid.UUID(req.new_room_id)
+        entry.day_of_week = req.new_day
+        # new_start_time comes as "HH:MM", we can store it directly or let datetime.time parse it. 
+        # But SQLite handles it nicely as string if configured, or we can use fromisoformat.
+        # Let's assume it's stored as time in DB.
+        from datetime import datetime
+        entry.start_time = datetime.strptime(req.new_start_time, "%H:%M").time()
+        entry.end_time = datetime.strptime(req.new_end_time, "%H:%M").time()
+        
+        await db.commit()
+        return {"message": "Moved successfully"}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+@router.put("/swap-direct")
+async def swap_direct(req: SwapDirectRequest, db: AsyncSession = Depends(get_db)):
+    try:
+        source_query = await db.execute(select(TimetableEntry).where(TimetableEntry.id == uuid.UUID(req.source_entry_id)))
+        source_entry = source_query.scalars().first()
+        
+        target_query = await db.execute(select(TimetableEntry).where(TimetableEntry.id == uuid.UUID(req.target_entry_id)))
+        target_entry = target_query.scalars().first()
+        
+        if not source_entry or not target_entry:
+            raise HTTPException(status_code=404, detail="One or more entries not found")
+            
+        # Validate Source -> Target Slot
+        source_conflicts = await validate_move(
+            db=db,
+            entry_id=str(source_entry.id),
+            new_room_id=str(source_entry.room_id),
+            new_day=target_entry.day_of_week,
+            new_start_time=target_entry.start_time.strftime("%H:%M"),
+            ignore_entry_id=str(target_entry.id)
+        )
+        
+        # Validate Target -> Source Slot
+        target_conflicts = await validate_move(
+            db=db,
+            entry_id=str(target_entry.id),
+            new_room_id=str(target_entry.room_id),
+            new_day=source_entry.day_of_week,
+            new_start_time=source_entry.start_time.strftime("%H:%M"),
+            ignore_entry_id=str(source_entry.id)
+        )
+        
+        all_conflicts = source_conflicts + target_conflicts
+        if all_conflicts:
+            return {"valid": False, "conflicts": all_conflicts}
+            
+        # Perform swap (Times only)
+        temp_day = source_entry.day_of_week
+        temp_start = source_entry.start_time
+        temp_end = source_entry.end_time
+        
+        source_entry.day_of_week = target_entry.day_of_week
+        source_entry.start_time = target_entry.start_time
+        source_entry.end_time = target_entry.end_time
+        
+        target_entry.day_of_week = temp_day
+        target_entry.start_time = temp_start
+        target_entry.end_time = temp_end
+        
+        await db.commit()
+        return {"valid": True, "message": "Classes swapped successfully"}
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 

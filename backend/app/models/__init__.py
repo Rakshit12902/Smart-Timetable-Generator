@@ -3,7 +3,7 @@ from .core import Institution, Department, Program, Semester, Section
 from .faculty import Faculty, FacultyAvailability, faculty_subjects
 from .infrastructure import Building, Room, Subject
 from .scheduling import CourseAllocation
-from app.models.timetable import TimetableEntry
+from app.models.timetable import TimetableEntry, SwapRequest
 from app.models.notification import Notification
 from app.models.faculty_preferences import FacultyPreference
 
@@ -20,4 +20,5 @@ __all__ = [
     "TimetableEntry",
     "Notification",
     "FacultyPreference",
+    "SwapRequest",
 ]

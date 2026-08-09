@@ -10,7 +10,9 @@ import {
   BookOpen,
   Library,
   Layers,
-  LogOut
+  LogOut,
+  Sliders,
+  ArrowLeftRight
 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 
@@ -29,7 +31,8 @@ export default function Sidebar() {
       return [
         { icon: LayoutDashboard, label: 'Dashboard', path: '/dashboard' },
         { icon: CalendarDays, label: 'My Timetable', path: '/timetable' },
-        { icon: Settings, label: 'My Preferences', path: '/preferences' },
+        { icon: Sliders, label: 'Preferences', path: '/preferences' },
+        { icon: ArrowLeftRight, label: 'Class Swaps', path: '/swaps' },
         { icon: Settings, label: 'Settings', path: '/settings' },
       ];
     } else {
@@ -43,6 +46,7 @@ export default function Sidebar() {
         { icon: Users, label: 'Faculty', path: '/faculty' },
         { icon: Layers, label: 'Allocations', path: '/allocations' },
         { icon: CalendarDays, label: 'Timetable', path: '/timetable' },
+        { icon: ArrowLeftRight, label: 'Class Swaps', path: '/swaps' },
         { icon: Settings, label: 'Settings', path: '/settings' },
       ];
     }

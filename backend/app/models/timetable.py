@@ -20,3 +20,16 @@ class TimetableEntry(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     deleted_at = Column(DateTime, nullable=True)
+
+class SwapRequest(Base):
+    __tablename__ = "swap_requests"
+    
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    requester_faculty_id = Column(UUID(as_uuid=True), ForeignKey('faculty.id'), nullable=False)
+    target_faculty_id = Column(UUID(as_uuid=True), ForeignKey('faculty.id'), nullable=False)
+    source_entry_id = Column(UUID(as_uuid=True), ForeignKey('timetable_entries.id'), nullable=False)
+    target_entry_id = Column(UUID(as_uuid=True), ForeignKey('timetable_entries.id'), nullable=False)
+    
+    status = Column(String, default='PENDING') # PENDING, APPROVED, REJECTED
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
