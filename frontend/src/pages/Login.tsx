@@ -65,8 +65,11 @@ export default function Login() {
       const prog = programsList.find(p => p.id === sem?.program_id);
       setAuth('Student', selectedSection, sec ? `${prog?.name || ''} Sem ${sem?.semester_number || ''} - ${sec.name}` : 'Student');
     }
-    
-    navigate('/dashboard');
+    if (role === 'Admin') {
+      navigate('/dashboard');
+    } else {
+      navigate('/timetable');
+    }
   };
 
   return (

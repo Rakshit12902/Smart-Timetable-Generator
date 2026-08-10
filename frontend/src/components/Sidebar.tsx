@@ -23,13 +23,11 @@ export default function Sidebar() {
   const getNavItems = () => {
     if (role === 'Student') {
       return [
-        { icon: LayoutDashboard, label: 'Dashboard', path: '/dashboard' },
         { icon: CalendarDays, label: 'My Timetable', path: '/timetable' },
         { icon: Settings, label: 'Settings', path: '/settings' },
       ];
     } else if (role === 'Faculty') {
       return [
-        { icon: LayoutDashboard, label: 'Dashboard', path: '/dashboard' },
         { icon: CalendarDays, label: 'My Timetable', path: '/timetable' },
         { icon: Sliders, label: 'Preferences', path: '/preferences' },
         { icon: ArrowLeftRight, label: 'Class Swaps', path: '/swaps' },
