@@ -119,14 +119,14 @@ export default function SwapRequests() {
     <div className="space-y-6 max-w-7xl mx-auto">
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900 tracking-tight">Class Swaps</h1>
-          <p className="text-gray-500 mt-1">Manage peer-to-peer timetable exchange requests.</p>
+          <h1 className="text-3xl font-bold text-on-surface tracking-tight">Class Swaps</h1>
+          <p className="text-on-surface-variant mt-1">Manage peer-to-peer timetable exchange requests.</p>
         </div>
         
         {role === 'Faculty' && !showForm && (
           <button 
             onClick={() => setShowForm(true)}
-            className="flex items-center gap-2 px-5 py-2.5 bg-primary text-white rounded-xl font-bold shadow-sm hover:bg-primary/90"
+            className="flex items-center gap-2 px-5 py-2.5 bg-primary text-on-surface rounded-xl font-bold shadow-none hover:bg-primary/90"
           >
             <ArrowLeftRight className="w-5 h-5" /> Initiate Swap
           </button>
@@ -146,10 +146,10 @@ export default function SwapRequests() {
       )}
 
       {showForm && role === 'Faculty' && (
-        <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 mb-8">
+        <div className="bg-surface-container p-6 rounded-2xl shadow-none border border-outline-variant/30 mb-8">
           <div className="flex justify-between items-center mb-6">
-            <h2 className="text-xl font-bold text-gray-800">New Swap Request</h2>
-            <button onClick={() => setShowForm(false)} className="text-gray-400 hover:text-gray-600"><X className="w-5 h-5"/></button>
+            <h2 className="text-xl font-bold text-on-surface">New Swap Request</h2>
+            <button onClick={() => setShowForm(false)} className="text-gray-400 hover:text-on-surface-variant"><X className="w-5 h-5"/></button>
           </div>
           
           <form onSubmit={handleCreateRequest} className="space-y-6">
@@ -184,7 +184,7 @@ export default function SwapRequests() {
                   disabled={!sourceEntryId || validTargetFacultyIds.size === 0}
                   value={targetFacultyId}
                   onChange={e => { setTargetFacultyId(e.target.value); setTargetEntryId(''); }}
-                  className="w-full px-4 py-2 border rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-gray-50 disabled:text-gray-400"
+                  className="w-full px-4 py-2 border rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-surface-container-low disabled:text-gray-400"
                 >
                   <option value="">
                     {!sourceEntryId ? '-- Select class first --' : 
@@ -209,7 +209,7 @@ export default function SwapRequests() {
                   disabled={!targetFacultyId}
                   value={targetEntryId}
                   onChange={e => setTargetEntryId(e.target.value)}
-                  className="w-full px-4 py-2 border rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-gray-50 disabled:text-gray-400"
+                  className="w-full px-4 py-2 border rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-surface-container-low disabled:text-gray-400"
                 >
                   <option value="">-- Select their class --</option>
                   {targetClasses.map(c => (
@@ -222,8 +222,8 @@ export default function SwapRequests() {
             </div>
             
             <div className="flex justify-end gap-3 pt-4 border-t">
-              <button type="button" onClick={() => setShowForm(false)} className="px-5 py-2 text-gray-600 font-medium hover:bg-gray-50 rounded-xl transition-colors">Cancel</button>
-              <button type="submit" disabled={submitting} className="px-5 py-2 bg-primary text-white font-medium rounded-xl hover:bg-primary/90 transition-colors disabled:opacity-50 flex items-center gap-2">
+              <button type="button" onClick={() => setShowForm(false)} className="px-5 py-2 text-on-surface-variant font-medium hover:bg-surface-container-low rounded-xl transition-colors">Cancel</button>
+              <button type="submit" disabled={submitting} className="px-5 py-2 bg-primary text-on-surface font-medium rounded-xl hover:bg-primary/90 transition-colors disabled:opacity-50 flex items-center gap-2">
                 {submitting && <RefreshCw className="w-4 h-4 animate-spin" />} Submit Request
               </button>
             </div>
@@ -232,21 +232,21 @@ export default function SwapRequests() {
       )}
 
       {/* Requests Table */}
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+      <div className="bg-surface-container rounded-2xl shadow-none border border-outline-variant/30 overflow-hidden">
         {loading ? (
-          <div className="p-8 text-center text-gray-500">Loading requests...</div>
+          <div className="p-8 text-center text-on-surface-variant">Loading requests...</div>
         ) : requests.length === 0 ? (
           <div className="p-12 text-center">
-            <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-4 text-gray-400">
+            <div className="w-16 h-16 bg-surface-container-low rounded-full flex items-center justify-center mx-auto mb-4 text-gray-400">
               <ArrowLeftRight className="w-8 h-8" />
             </div>
-            <h3 className="text-xl font-bold text-gray-900 mb-2">No Swap Requests</h3>
-            <p className="text-gray-500">There are no pending or past swap requests to display.</p>
+            <h3 className="text-xl font-bold text-on-surface mb-2">No Swap Requests</h3>
+            <p className="text-on-surface-variant">There are no pending or past swap requests to display.</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-gray-50 border-b border-gray-100 text-gray-600 font-semibold">
+              <thead className="bg-surface-container-low border-b border-outline-variant/30 text-on-surface-variant font-semibold">
                 <tr>
                   <th className="px-6 py-4">Status</th>
                   <th className="px-6 py-4">Requester</th>
@@ -256,9 +256,9 @@ export default function SwapRequests() {
                   <th className="px-6 py-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100">
+              <tbody className="divide-y divide-outline-variant/30 divide-gray-100">
                 {requests.map(req => (
-                  <tr key={req.id} className="hover:bg-gray-50/50 transition-colors">
+                  <tr key={req.id} className="hover:bg-surface-container-low/50 transition-colors">
                     <td className="px-6 py-4">
                       <span className={`inline-flex px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider ${
                         req.status === 'PENDING' ? 'bg-yellow-100 text-yellow-800' :
@@ -268,21 +268,21 @@ export default function SwapRequests() {
                         {req.status}
                       </span>
                     </td>
-                    <td className="px-6 py-4 font-medium text-gray-900">
+                    <td className="px-6 py-4 font-medium text-on-surface">
                       {req.requester_name}
                       {req.requester_faculty_id === contextId && <span className="ml-2 text-xs text-primary font-bold">(You)</span>}
                     </td>
                     <td className="px-6 py-4">
                       <div className="font-medium">{req.source_subject}</div>
-                      <div className="text-xs text-gray-500">{req.source_day} @ {req.source_time}</div>
+                      <div className="text-xs text-on-surface-variant">{req.source_day} @ {req.source_time}</div>
                     </td>
-                    <td className="px-6 py-4 font-medium text-gray-900">
+                    <td className="px-6 py-4 font-medium text-on-surface">
                       {req.target_name}
                       {req.target_faculty_id === contextId && <span className="ml-2 text-xs text-primary font-bold">(You)</span>}
                     </td>
                     <td className="px-6 py-4">
                       <div className="font-medium">{req.target_subject}</div>
-                      <div className="text-xs text-gray-500">{req.target_day} @ {req.target_time}</div>
+                      <div className="text-xs text-on-surface-variant">{req.target_day} @ {req.target_time}</div>
                     </td>
                     <td className="px-6 py-4 text-right">
                       {req.status === 'PENDING' && role === 'Admin' ? (

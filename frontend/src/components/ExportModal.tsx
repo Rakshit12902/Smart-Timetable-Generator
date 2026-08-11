@@ -134,7 +134,7 @@ export default function ExportModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fade-in">
-      <div className="bg-white rounded-[2rem] shadow-2xl border border-outline-variant/20 w-full max-w-3xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div className="bg-gradient-to-br from-surface-container to-surface-container-lowest rounded-[2rem] shadow-2xl border border-outline-variant/20 w-full max-w-3xl overflow-hidden flex flex-col max-h-[90vh]">
         {/* Modal Header */}
         <div className="px-6 py-5 bg-[#0a192f] text-white flex justify-between items-center shrink-0">
           <div className="flex items-center gap-3">
@@ -169,8 +169,8 @@ export default function ExportModal({
                   }}
                   className={`py-2 px-3 rounded-lg text-xs font-bold transition-all ${
                     activeTab === tab
-                      ? 'bg-primary text-white shadow-md'
-                      : 'text-gray-600 hover:bg-white hover:text-gray-900'
+                      ? 'bg-primary text-white shadow-none'
+                      : 'text-on-surface-variant hover:bg-gradient-to-br from-surface-container to-surface-container-lowest hover:text-on-surface'
                   }`}
                 >
                   {tab === 'Master' ? 'Master Batch PDF' : `${tab} View`}
@@ -244,7 +244,7 @@ export default function ExportModal({
 
           {/* Admin Customization Panel */}
           <div className="bg-surface-container-lowest p-5 rounded-2xl border border-outline-variant/20 space-y-4">
-            <div className="flex items-center gap-2 text-sm font-bold text-gray-900 pb-2 border-b border-outline-variant/10">
+            <div className="flex items-center gap-2 text-sm font-bold text-on-surface pb-2 border-b border-outline-variant/10">
               <Sliders className="w-4 h-4 text-primary" /> Admin PDF Header & Document Settings
             </div>
 
@@ -256,7 +256,7 @@ export default function ExportModal({
                   value={headerConfig.institutionName}
                   onChange={(e) => saveConfigToStorage({ ...headerConfig, institutionName: e.target.value })}
                   placeholder="e.g. National Institute of Technology"
-                  className="w-full px-3 py-2 bg-white border border-outline-variant/20 rounded-lg text-xs font-medium focus:ring-1 focus:ring-primary focus:outline-none"
+                  className="w-full px-3 py-2 bg-gradient-to-br from-surface-container to-surface-container-lowest border border-outline-variant/20 rounded-lg text-xs font-medium focus:ring-1 focus:ring-primary focus:outline-none"
                 />
               </div>
 
@@ -267,7 +267,7 @@ export default function ExportModal({
                   value={headerConfig.title}
                   onChange={(e) => saveConfigToStorage({ ...headerConfig, title: e.target.value })}
                   placeholder="e.g. Official Class Timetable"
-                  className="w-full px-3 py-2 bg-white border border-outline-variant/20 rounded-lg text-xs font-medium focus:ring-1 focus:ring-primary focus:outline-none"
+                  className="w-full px-3 py-2 bg-gradient-to-br from-surface-container to-surface-container-lowest border border-outline-variant/20 rounded-lg text-xs font-medium focus:ring-1 focus:ring-primary focus:outline-none"
                 />
               </div>
 
@@ -278,7 +278,7 @@ export default function ExportModal({
                   value={headerConfig.department}
                   onChange={(e) => saveConfigToStorage({ ...headerConfig, department: e.target.value })}
                   placeholder="e.g. School of Engineering & Technology"
-                  className="w-full px-3 py-2 bg-white border border-outline-variant/20 rounded-lg text-xs font-medium focus:ring-1 focus:ring-primary focus:outline-none"
+                  className="w-full px-3 py-2 bg-gradient-to-br from-surface-container to-surface-container-lowest border border-outline-variant/20 rounded-lg text-xs font-medium focus:ring-1 focus:ring-primary focus:outline-none"
                 />
               </div>
 
@@ -287,7 +287,7 @@ export default function ExportModal({
                 <select
                   value={headerConfig.themeColor || 'navy'}
                   onChange={(e) => saveConfigToStorage({ ...headerConfig, themeColor: e.target.value as any })}
-                  className="w-full px-3 py-2 bg-white border border-outline-variant/20 rounded-lg text-xs font-medium focus:ring-1 focus:ring-primary focus:outline-none"
+                  className="w-full px-3 py-2 bg-gradient-to-br from-surface-container to-surface-container-lowest border border-outline-variant/20 rounded-lg text-xs font-medium focus:ring-1 focus:ring-primary focus:outline-none"
                 >
                   <option value="navy">Navy Executive (Classic)</option>
                   <option value="indigo">Indigo Modern</option>
@@ -303,7 +303,7 @@ export default function ExportModal({
                 value={headerConfig.footerNotes}
                 onChange={(e) => saveConfigToStorage({ ...headerConfig, footerNotes: e.target.value })}
                 placeholder="e.g. Approved by Academic Affairs Controller. Timetable is subject to minor changes."
-                className="w-full px-3 py-2 bg-white border border-outline-variant/20 rounded-lg text-xs font-medium focus:ring-1 focus:ring-primary focus:outline-none"
+                className="w-full px-3 py-2 bg-gradient-to-br from-surface-container to-surface-container-lowest border border-outline-variant/20 rounded-lg text-xs font-medium focus:ring-1 focus:ring-primary focus:outline-none"
               />
             </div>
           </div>
@@ -313,9 +313,9 @@ export default function ExportModal({
         <div className="px-6 py-4 bg-surface-container-lowest border-t border-outline-variant/15 flex flex-wrap items-center justify-between gap-3 shrink-0">
           <button
             onClick={handleCopyFeedUrl}
-            className="flex items-center gap-2 px-4 py-2 bg-white border border-outline-variant/20 rounded-xl text-xs font-bold text-gray-700 hover:bg-surface-container transition-all shadow-sm"
+            className="flex items-center gap-2 px-4 py-2 bg-gradient-to-br from-surface-container to-surface-container-lowest border border-outline-variant/20 rounded-xl text-xs font-bold text-gray-700 hover:bg-gradient-to-br from-surface-container to-surface-container-lowest transition-all shadow-none"
           >
-            {copiedUrl ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4 text-gray-500" />}
+            {copiedUrl ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4 text-on-surface-variant" />}
             {copiedUrl ? 'Copied iCal Feed URL!' : 'Copy iCal Subscription Feed'}
           </button>
 
@@ -329,7 +329,7 @@ export default function ExportModal({
 
             <button
               onClick={handleDownloadPDF}
-              className="flex items-center gap-2 px-5 py-2.5 bg-primary text-white hover:bg-primary-dark rounded-xl text-xs font-bold transition-all shadow-md"
+              className="flex items-center gap-2 px-5 py-2.5 bg-primary text-white hover:bg-primary-dark rounded-xl text-xs font-bold transition-all shadow-none"
             >
               <Download className="w-4 h-4" /> Download Print PDF
             </button>

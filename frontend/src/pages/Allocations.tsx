@@ -113,12 +113,12 @@ export default function Allocations() {
           <h1 className="text-2xl font-bold text-on-background tracking-tight">Course Allocations</h1>
           <p className="text-sm text-on-surface-variant mt-1">Assign teachers to specific subjects and student sections.</p>
         </div>
-        <button onClick={() => setIsModalOpen(true)} className="flex items-center gap-2 bg-primary text-on-primary px-4 py-2 rounded-xl text-sm font-medium hover:bg-primary-fixed-variant shadow-sm transition-all active:scale-95">
+        <button onClick={() => setIsModalOpen(true)} className="flex items-center gap-2 bg-primary text-on-primary px-4 py-2 rounded-xl text-sm font-medium hover:bg-primary-fixed-variant shadow-none transition-all active:scale-95">
           <Plus className="w-4 h-4" /> Add Allocation
         </button>
       </div>
 
-      <div className="bg-surface-container-lowest border border-outline-variant/30 rounded-2xl shadow-sm overflow-hidden mb-6">
+      <div className="bg-surface-container-lowest border border-outline-variant/30 rounded-2xl shadow-none overflow-hidden mb-6">
         <div className="p-4 flex flex-col sm:flex-row justify-between gap-4">
           <div className="relative max-w-md w-full">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -139,20 +139,20 @@ export default function Allocations() {
         {!expandedFacId ? (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-6">
             {loading ? (
-              <div className="col-span-full p-12 text-center text-on-surface-variant bg-surface-container-lowest rounded-3xl border border-outline-variant/30 shadow-sm">
+              <div className="col-span-full p-12 text-center text-on-surface-variant bg-surface-container-lowest rounded-3xl border border-outline-variant/30 shadow-none">
                 Loading allocations...
               </div>
             ) : groupedAllocations.length === 0 ? (
-              <div className="col-span-full p-12 text-center text-on-surface-variant bg-surface-container-lowest rounded-3xl border border-outline-variant/30 shadow-sm">
+              <div className="col-span-full p-12 text-center text-on-surface-variant bg-surface-container-lowest rounded-3xl border border-outline-variant/30 shadow-none">
                 No allocations found.
               </div>
             ) : (
               groupedAllocations.map((group, index) => {
                 const styles = [
-                  { bg: 'bg-[#f4f7f6]', badgeBg: 'bg-[#e2f0e9]', badgeText: 'text-[#3d7a5d]', blob: 'from-[#e0efeb]', iconColor: 'text-[#458b6e]' },
-                  { bg: 'bg-[#f8f6f0]', badgeBg: 'bg-[#f0e8d5]', badgeText: 'text-[#8b6f38]', blob: 'from-[#f5eedc]', iconColor: 'text-[#a68645]' },
-                  { bg: 'bg-[#f4f6f8]', badgeBg: 'bg-[#e0eaf3]', badgeText: 'text-[#3d5a80]', blob: 'from-[#e4ecf4]', iconColor: 'text-[#4b6d99]' },
-                  { bg: 'bg-[#f9f3f4]', badgeBg: 'bg-[#f3dfe2]', badgeText: 'text-[#8b404d]', blob: 'from-[#f5e4e7]', iconColor: 'text-[#a84d5d]' },
+                  { bg: 'bg-[#f4f7f6] dark:bg-gradient-to-br dark:from-blue-800/80 dark:to-blue-950/80 dark:border-blue-500/30 dark:hover:border-blue-400/50 dark:text-white', badgeBg: 'bg-[#e2f0e9] dark:bg-blue-400/20', badgeText: 'text-[#3d7a5d] dark:text-blue-200', blob: 'from-[#e0efeb] dark:from-blue-400/15', iconColor: 'text-[#458b6e] dark:text-blue-200' },
+                  { bg: 'bg-[#f8f6f0] dark:bg-gradient-to-br dark:from-emerald-800/80 dark:to-emerald-950/80 dark:border-emerald-500/30 dark:hover:border-emerald-400/50 dark:text-white', badgeBg: 'bg-[#f0e8d5] dark:bg-emerald-400/20', badgeText: 'text-[#8b6f38] dark:text-emerald-200', blob: 'from-[#f5eedc] dark:from-emerald-400/15', iconColor: 'text-[#a68645] dark:text-emerald-200' },
+                  { bg: 'bg-[#f4f6f8] dark:bg-gradient-to-br dark:from-purple-800/80 dark:to-purple-950/80 dark:border-purple-500/30 dark:hover:border-purple-400/50 dark:text-white', badgeBg: 'bg-[#e0eaf3] dark:bg-purple-400/20', badgeText: 'text-[#3d5a80] dark:text-purple-200', blob: 'from-[#e4ecf4] dark:from-purple-400/15', iconColor: 'text-[#4b6d99] dark:text-purple-200' },
+                  { bg: 'bg-[#f9f3f4] dark:bg-gradient-to-br dark:from-rose-800/80 dark:to-rose-950/80 dark:border-rose-500/30 dark:hover:border-rose-400/50 dark:text-white', badgeBg: 'bg-[#f3dfe2] dark:bg-rose-400/20', badgeText: 'text-[#8b404d] dark:text-rose-200', blob: 'from-[#f5e4e7] dark:from-rose-400/15', iconColor: 'text-[#a84d5d] dark:text-rose-200' },
                 ];
                 const style = styles[index % styles.length];
 
@@ -161,7 +161,7 @@ export default function Allocations() {
                     key={group.faculty.id} 
                     className={`relative overflow-hidden rounded-[2rem] transition-all duration-500 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-outline-variant/10 ${style.bg} hover:-translate-y-1 hover:shadow-[0_20px_40px_rgb(0,0,0,0.06)]`}
                   >
-                    <div className={`absolute top-0 right-0 w-[400px] h-[400px] bg-gradient-to-bl ${style.blob} to-transparent rounded-full opacity-60 -translate-y-1/4 translate-x-1/4 blur-3xl pointer-events-none`}></div>
+                    <div className={`absolute top-0 right-0 w-[400px] h-[400px] bg-gradient-to-bl ${style.blob} to-transparent rounded-full opacity-40 -translate-y-1/4 translate-x-1/4 blur-3xl pointer-events-none`}></div>
                     
                     <div className="relative p-8 sm:p-10 z-10 flex flex-col h-full">
                       <div className="flex justify-between items-start">
@@ -170,17 +170,17 @@ export default function Allocations() {
                             {group.allocations.length} Active {group.allocations.length === 1 ? 'Allocation' : 'Allocations'}
                           </span>
                           
-                          <h3 className="text-3xl sm:text-4xl font-bold text-gray-900 mt-5 mb-4 tracking-tight leading-tight">
+                          <h3 className="text-3xl sm:text-4xl font-bold text-gray-900 dark:text-white mt-5 mb-4 tracking-tight leading-tight">
                             {group.faculty.first_name} {group.faculty.last_name}
                           </h3>
                           
-                          <p className="text-sm text-gray-600 font-medium mb-8 flex flex-col gap-1.5">
+                          <p className="text-sm text-on-surface-variant font-medium mb-8 flex flex-col gap-1.5">
                             <span className="flex items-center gap-1.5"><School className="w-4 h-4 text-outline" /> {group.faculty.designation}</span>
                             <span className="flex items-center gap-1.5"><Users className="w-4 h-4 text-outline" /> Employee: {group.faculty.employee_code}</span>
                           </p>
                         </div>
                         
-                        <div className={`hidden sm:flex absolute right-10 top-10 w-28 h-28 rounded-[1.5rem] bg-white shadow-[0_15px_35px_rgb(0,0,0,0.1)] items-center justify-center ${style.iconColor} ring-1 ring-black/5 transform rotate-3 hover:rotate-6 transition-transform duration-300 text-3xl font-bold`}>
+                        <div className={`hidden sm:flex absolute right-10 top-10 w-28 h-28 rounded-[1.5rem] bg-white dark:bg-surface-container shadow-[0_15px_35px_rgb(0,0,0,0.1)] items-center justify-center ${style.iconColor} ring-1 ring-black/5 transform rotate-3 hover:rotate-6 transition-transform duration-300 text-3xl font-bold`}>
                           {group.faculty.first_name[0]}{group.faculty.last_name[0]}
                         </div>
                       </div>
@@ -188,7 +188,7 @@ export default function Allocations() {
                       <div className="mt-auto pt-4">
                         <button 
                           onClick={() => setExpandedFacId(group.faculty.id)}
-                          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-black/5 hover:bg-black/10 text-gray-900 text-sm font-bold transition-all group"
+                          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-black/5 hover:bg-black/10 text-on-surface text-sm font-bold transition-all group"
                         >
                           Explore Allocations 
                           <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
@@ -216,14 +216,14 @@ export default function Allocations() {
               return (
                 <div className="space-y-8">
                   {/* New Header Design */}
-                  <div className="bg-white rounded-[1.5rem] p-6 sm:p-8 flex items-center gap-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-outline-variant/10 relative overflow-hidden">
-                    <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-bl from-primary/10 to-transparent rounded-full opacity-60 -translate-y-1/2 translate-x-1/2 blur-3xl pointer-events-none"></div>
+                  <div className="bg-surface-container rounded-[1.5rem] p-6 sm:p-8 flex items-center gap-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-outline-variant/10 relative overflow-hidden">
+                    <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-bl from-primary/10 to-transparent rounded-full opacity-40 -translate-y-1/2 translate-x-1/2 blur-3xl pointer-events-none"></div>
                     
                     <div className="relative">
-                      <div className="w-20 h-20 rounded-[1.25rem] bg-[#0a192f] text-white flex items-center justify-center text-2xl font-bold shadow-lg">
+                      <div className="w-20 h-20 rounded-[1.25rem] bg-surface-container text-on-surface flex items-center justify-center text-2xl font-bold shadow-lg">
                         {group.faculty.first_name[0]}{group.faculty.last_name[0]}
                       </div>
-                      <div className="absolute -bottom-2 -right-2 bg-white rounded-full p-0.5">
+                      <div className="absolute -bottom-2 -right-2 bg-surface-container rounded-full p-0.5">
                         <CheckCircle2 className="w-6 h-6 text-green-500 fill-green-100" />
                       </div>
                     </div>
@@ -232,7 +232,7 @@ export default function Allocations() {
                       <span className="text-[10px] font-extrabold uppercase tracking-widest text-outline mb-1">
                         Allocations for
                       </span>
-                      <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">
+                      <h2 className="text-2xl sm:text-3xl font-bold text-on-surface tracking-tight">
                         {group.faculty.first_name} {group.faculty.last_name}
                       </h2>
                       <div className="flex items-center gap-2 mt-2 text-sm font-medium text-on-surface-variant">
@@ -246,16 +246,16 @@ export default function Allocations() {
                       const sub = subjects.find(s => s.id === alloc.subject_id);
                       
                       const styles = [
-                        { card: 'bg-white', blob: 'from-[#e0efeb]', iconBg: 'bg-[#89a8b2]', iconColor: 'text-[#1a365d]', pillBg: 'bg-[#e2edf2]', pillText: 'text-[#2c5282]' },
-                        { card: 'bg-white', blob: 'from-[#d4ecd9]', iconBg: 'bg-[#98c9a3]', iconColor: 'text-[#1d4d29]', pillBg: 'bg-[#e6f4ea]', pillText: 'text-[#276749]' },
-                        { card: 'bg-white', blob: 'from-[#fdf6e3]', iconBg: 'bg-[#e0c082]', iconColor: 'text-[#5c4009]', pillBg: 'bg-[#fbf2d4]', pillText: 'text-[#744210]' },
-                        { card: 'bg-white', blob: 'from-[#f5e4e7]', iconBg: 'bg-[#d69fa8]', iconColor: 'text-[#5d1c28]', pillBg: 'bg-[#fce8eb]', pillText: 'text-[#97266d]' },
+                        { card: 'bg-white dark:bg-gradient-to-br dark:from-blue-800/80 dark:to-blue-950/80 dark:border-blue-500/30 dark:hover:border-blue-400/50 dark:text-white', blob: 'from-[#e0efeb] dark:from-blue-400/15', iconBg: 'bg-[#89a8b2] dark:bg-blue-500/30', iconColor: 'text-[#1a365d] dark:text-white', pillBg: 'bg-[#e2edf2] dark:bg-blue-400/20', pillText: 'text-[#2c5282] dark:text-blue-200' },
+                        { card: 'bg-white dark:bg-gradient-to-br dark:from-emerald-800/80 dark:to-emerald-950/80 dark:border-emerald-500/30 dark:hover:border-emerald-400/50 dark:text-white', blob: 'from-[#d4ecd9] dark:from-emerald-400/15', iconBg: 'bg-[#98c9a3] dark:bg-emerald-500/30', iconColor: 'text-[#1d4d29] dark:text-white', pillBg: 'bg-[#e6f4ea] dark:bg-emerald-400/20', pillText: 'text-[#276749] dark:text-emerald-200' },
+                        { card: 'bg-white dark:bg-gradient-to-br dark:from-purple-800/80 dark:to-purple-950/80 dark:border-purple-500/30 dark:hover:border-purple-400/50 dark:text-white', blob: 'from-[#fdf6e3] dark:from-purple-400/15', iconBg: 'bg-[#e0c082] dark:bg-purple-500/30', iconColor: 'text-[#5c4009] dark:text-white', pillBg: 'bg-[#fbf2d4] dark:bg-purple-400/20', pillText: 'text-[#744210] dark:text-purple-200' },
+                        { card: 'bg-white dark:bg-gradient-to-br dark:from-rose-800/80 dark:to-rose-950/80 dark:border-rose-500/30 dark:hover:border-rose-400/50 dark:text-white', blob: 'from-[#f5e4e7] dark:from-rose-400/15', iconBg: 'bg-[#d69fa8] dark:bg-rose-500/30', iconColor: 'text-[#5d1c28] dark:text-white', pillBg: 'bg-[#fce8eb] dark:bg-rose-400/20', pillText: 'text-[#97266d] dark:text-rose-200' },
                       ];
                       const style = styles[index % styles.length];
 
                       return (
                         <div key={alloc.id} className={`flex flex-col p-6 rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-outline-variant/10 hover:-translate-y-1 hover:shadow-[0_20px_40px_rgb(0,0,0,0.06)] transition-all group relative overflow-hidden ${style.card}`}>
-                          <div className={`absolute top-0 right-0 w-[250px] h-[250px] bg-gradient-to-bl ${style.blob} to-transparent rounded-full opacity-70 -translate-y-1/4 translate-x-1/4 blur-2xl pointer-events-none`}></div>
+                          <div className={`absolute top-0 right-0 w-[250px] h-[250px] bg-gradient-to-bl ${style.blob} to-transparent rounded-full opacity-40 -translate-y-1/4 translate-x-1/4 blur-2xl pointer-events-none`}></div>
                           
                           <div className="relative z-10 flex flex-col h-full">
                             <div className="flex justify-between items-start mb-6">
@@ -263,7 +263,7 @@ export default function Allocations() {
                                 <Library className="w-8 h-8 stroke-[1.5]" />
                               </div>
                               
-                              <div className="flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity bg-white/80 backdrop-blur rounded-xl p-1 shadow-sm border border-outline-variant/20">
+                              <div className="flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity bg-surface-container/80 backdrop-blur rounded-xl p-1 shadow-none border border-outline-variant/20">
                                 <button onClick={(e) => { e.stopPropagation(); deleteAllocation(alloc.id); }} className="p-1.5 text-on-surface-variant hover:text-error rounded-lg hover:bg-error-container/50 transition-colors" title="Delete">
                                   <Trash2 className="w-4 h-4" />
                                 </button>
@@ -271,19 +271,19 @@ export default function Allocations() {
                             </div>
                             
                             <div className="mb-8">
-                              <h4 className="text-xl font-bold text-gray-900 leading-tight mb-3 line-clamp-2 pr-4">{sub?.name || "Unknown"}</h4>
+                              <h4 className="text-xl font-bold text-on-surface leading-tight mb-3 line-clamp-2 pr-4">{sub?.name || "Unknown"}</h4>
                               <span className={`inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-extrabold tracking-wider ${style.pillBg} ${style.pillText}`}>
                                 {sub?.code || 'N/A'}
                               </span>
                             </div>
                             
                             <div className="mt-auto">
-                              <div className="bg-surface-container-lowest/50 rounded-2xl p-3 flex items-center gap-3 border border-outline-variant/10 group-hover:bg-white group-hover:shadow-sm transition-all">
+                              <div className="bg-surface-container-lowest/50 rounded-2xl p-3 flex items-center gap-3 border border-outline-variant/10 group-hover:bg-surface-container group-hover:shadow-none transition-all">
                                 <div className="w-8 h-8 rounded-full bg-secondary-container/50 flex items-center justify-center text-on-secondary-container">
                                   <Users className="w-4 h-4" />
                                 </div>
                                 <div className="flex flex-col">
-                                  <span className="text-[11px] font-bold text-gray-900">{getSectionName(alloc.section_id)}</span>
+                                  <span className="text-[11px] font-bold text-on-surface">{getSectionName(alloc.section_id)}</span>
                                 </div>
                               </div>
                             </div>

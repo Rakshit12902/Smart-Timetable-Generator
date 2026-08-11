@@ -114,10 +114,10 @@ export default function Semesters() {
               <p className="text-sm text-on-surface-variant mt-1">Manage academic terms and student batches.</p>
             </div>
             <div className="flex gap-2">
-              <button onClick={() => setIsSemesterModalOpen(true)} className="flex items-center gap-2 bg-surface-container text-on-surface-variant px-4 py-2 rounded-xl text-sm font-medium hover:bg-surface-container-high shadow-sm transition-all active:scale-95 border border-outline-variant/30">
+              <button onClick={() => setIsSemesterModalOpen(true)} className="flex items-center gap-2 bg-surface-container text-on-surface-variant px-4 py-2 rounded-xl text-sm font-medium hover:bg-surface-container-high shadow-none transition-all active:scale-95 border border-outline-variant/30">
                 <Plus className="w-4 h-4" /> Add Sem
               </button>
-              <button onClick={() => setIsSectionModalOpen(true)} className="flex items-center gap-2 bg-primary text-on-primary px-4 py-2 rounded-xl text-sm font-medium hover:bg-primary-fixed-variant shadow-sm transition-all active:scale-95">
+              <button onClick={() => setIsSectionModalOpen(true)} className="flex items-center gap-2 bg-primary text-on-primary px-4 py-2 rounded-xl text-sm font-medium hover:bg-primary-fixed-variant shadow-none transition-all active:scale-95">
                 <Plus className="w-4 h-4" /> Add Section
               </button>
             </div>
@@ -125,20 +125,20 @@ export default function Semesters() {
           
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-6">
             {loading ? (
-              <div className="col-span-full p-12 text-center text-on-surface-variant bg-surface-container-lowest rounded-3xl border border-outline-variant/30 shadow-sm">
+              <div className="col-span-full p-12 text-center text-on-surface-variant bg-surface-container-lowest rounded-3xl border border-outline-variant/30 shadow-none">
                 Loading programs...
               </div>
             ) : groupedPrograms.length === 0 ? (
-              <div className="col-span-full p-12 text-center text-on-surface-variant bg-surface-container-lowest rounded-3xl border border-outline-variant/30 shadow-sm">
+              <div className="col-span-full p-12 text-center text-on-surface-variant bg-surface-container-lowest rounded-3xl border border-outline-variant/30 shadow-none">
                 No programs found.
               </div>
             ) : (
               groupedPrograms.map((group, index) => {
                 const styles = [
-                  { bg: 'bg-[#f4f7f6]', badgeBg: 'bg-[#e2f0e9]', badgeText: 'text-[#3d7a5d]', blob: 'from-[#e0efeb]', iconColor: 'text-[#458b6e]' },
-                  { bg: 'bg-[#f8f6f0]', badgeBg: 'bg-[#f0e8d5]', badgeText: 'text-[#8b6f38]', blob: 'from-[#f5eedc]', iconColor: 'text-[#a68645]' },
-                  { bg: 'bg-[#f4f6f8]', badgeBg: 'bg-[#e0eaf3]', badgeText: 'text-[#3d5a80]', blob: 'from-[#e4ecf4]', iconColor: 'text-[#4b6d99]' },
-                  { bg: 'bg-[#f9f3f4]', badgeBg: 'bg-[#f3dfe2]', badgeText: 'text-[#8b404d]', blob: 'from-[#f5e4e7]', iconColor: 'text-[#a84d5d]' },
+                  { bg: 'bg-[#f4f7f6] dark:bg-gradient-to-br dark:from-blue-800/80 dark:to-blue-950/80 dark:border-blue-500/30 dark:hover:border-blue-400/50 dark:text-white', badgeBg: 'bg-[#e2f0e9] dark:bg-blue-400/20', badgeText: 'text-[#3d7a5d] dark:text-blue-200', blob: 'from-[#e0efeb] dark:from-blue-400/15', iconColor: 'text-[#458b6e] dark:text-blue-200' },
+                  { bg: 'bg-[#f8f6f0] dark:bg-gradient-to-br dark:from-emerald-800/80 dark:to-emerald-950/80 dark:border-emerald-500/30 dark:hover:border-emerald-400/50 dark:text-white', badgeBg: 'bg-[#f0e8d5] dark:bg-emerald-400/20', badgeText: 'text-[#8b6f38] dark:text-emerald-200', blob: 'from-[#f5eedc] dark:from-emerald-400/15', iconColor: 'text-[#a68645] dark:text-emerald-200' },
+                  { bg: 'bg-[#f4f6f8] dark:bg-gradient-to-br dark:from-purple-800/80 dark:to-purple-950/80 dark:border-purple-500/30 dark:hover:border-purple-400/50 dark:text-white', badgeBg: 'bg-[#e0eaf3] dark:bg-purple-400/20', badgeText: 'text-[#3d5a80] dark:text-purple-200', blob: 'from-[#e4ecf4] dark:from-purple-400/15', iconColor: 'text-[#4b6d99] dark:text-purple-200' },
+                  { bg: 'bg-[#f9f3f4] dark:bg-gradient-to-br dark:from-rose-800/80 dark:to-rose-950/80 dark:border-rose-500/30 dark:hover:border-rose-400/50 dark:text-white', badgeBg: 'bg-[#f3dfe2] dark:bg-rose-400/20', badgeText: 'text-[#8b404d] dark:text-rose-200', blob: 'from-[#f5e4e7] dark:from-rose-400/15', iconColor: 'text-[#a84d5d] dark:text-rose-200' },
                 ];
                 const style = styles[index % styles.length];
 
@@ -147,7 +147,7 @@ export default function Semesters() {
                     key={group.program.id} 
                     className={`relative overflow-hidden rounded-[2rem] transition-all duration-500 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-outline-variant/10 ${style.bg} hover:-translate-y-1 hover:shadow-[0_20px_40px_rgb(0,0,0,0.06)]`}
                   >
-                    <div className={`absolute top-0 right-0 w-[400px] h-[400px] bg-gradient-to-bl ${style.blob} to-transparent rounded-full opacity-60 -translate-y-1/4 translate-x-1/4 blur-3xl pointer-events-none`}></div>
+                    <div className={`absolute top-0 right-0 w-[400px] h-[400px] bg-gradient-to-bl ${style.blob} to-transparent rounded-full opacity-40 -translate-y-1/4 translate-x-1/4 blur-3xl pointer-events-none`}></div>
                     
                     <div className="relative p-8 sm:p-10 z-10 flex flex-col h-full">
                       <div className="flex justify-between items-start">
@@ -156,17 +156,17 @@ export default function Semesters() {
                             {group.semesters.length} {group.semesters.length === 1 ? 'Semester' : 'Semesters'}
                           </span>
                           
-                          <h3 className="text-3xl sm:text-4xl font-bold text-gray-900 mt-5 mb-4 tracking-tight leading-tight">
+                          <h3 className="text-3xl sm:text-4xl font-bold text-gray-900 dark:text-white mt-5 mb-4 tracking-tight leading-tight">
                             {group.program.name}
                           </h3>
                           
-                          <div className="flex gap-4 text-sm text-gray-600 font-medium mb-8">
+                          <div className="flex gap-4 text-sm text-on-surface-variant font-medium mb-8">
                             <span className="flex items-center gap-1.5"><Calendar className="w-4 h-4" /> {group.semesters.length} Sems</span>
                             <span className="flex items-center gap-1.5"><Users className="w-4 h-4" /> {group.sectionsCount} Sections</span>
                           </div>
                         </div>
                         
-                        <div className={`hidden sm:flex absolute right-10 top-10 w-28 h-28 rounded-[1.5rem] bg-white shadow-[0_15px_35px_rgb(0,0,0,0.1)] items-center justify-center ${style.iconColor} ring-1 ring-black/5 transform rotate-3 hover:rotate-6 transition-transform duration-300`}>
+                        <div className={`hidden sm:flex absolute right-10 top-10 w-28 h-28 rounded-[1.5rem] bg-white dark:bg-surface-container shadow-[0_15px_35px_rgb(0,0,0,0.1)] items-center justify-center ${style.iconColor} ring-1 ring-black/5 transform rotate-3 hover:rotate-6 transition-transform duration-300`}>
                           <GraduationCap className="w-12 h-12 stroke-[1.5]" />
                         </div>
                       </div>
@@ -174,7 +174,7 @@ export default function Semesters() {
                       <div className="mt-auto pt-4">
                         <button 
                           onClick={() => setExpandedProgramId(group.program.id)}
-                          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-black/5 hover:bg-black/10 text-gray-900 text-sm font-bold transition-all group"
+                          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-black/5 hover:bg-black/10 text-on-surface text-sm font-bold transition-all group"
                         >
                           Explore Batches 
                           <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
@@ -201,14 +201,14 @@ export default function Semesters() {
             if (!group) return null;
             return (
               <div className="space-y-8">
-                <div className="bg-white rounded-[1.5rem] p-6 sm:p-8 flex items-center gap-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-outline-variant/10 relative overflow-hidden">
-                  <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-bl from-primary/10 to-transparent rounded-full opacity-60 -translate-y-1/2 translate-x-1/2 blur-3xl pointer-events-none"></div>
+                <div className="bg-surface-container rounded-[1.5rem] p-6 sm:p-8 flex items-center gap-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-outline-variant/10 relative overflow-hidden">
+                  <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-bl from-primary/10 to-transparent rounded-full opacity-40 -translate-y-1/2 translate-x-1/2 blur-3xl pointer-events-none"></div>
                   
                   <div className="relative">
-                    <div className="w-20 h-20 rounded-[1.25rem] bg-[#0a192f] text-white flex items-center justify-center shadow-lg">
+                    <div className="w-20 h-20 rounded-[1.25rem] bg-surface-container text-on-surface flex items-center justify-center shadow-lg">
                       <Layers className="w-10 h-10 stroke-[1.5]" />
                     </div>
-                    <div className="absolute -bottom-2 -right-2 bg-white rounded-full p-0.5">
+                    <div className="absolute -bottom-2 -right-2 bg-surface-container rounded-full p-0.5">
                       <CheckCircle2 className="w-6 h-6 text-green-500 fill-green-100" />
                     </div>
                   </div>
@@ -217,7 +217,7 @@ export default function Semesters() {
                     <span className="text-[10px] font-extrabold uppercase tracking-widest text-outline mb-1">
                       Program Semesters
                     </span>
-                    <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">
+                    <h2 className="text-2xl sm:text-3xl font-bold text-on-surface tracking-tight">
                       {group.program.name}
                     </h2>
                     <div className="flex items-center gap-2 mt-2 text-sm font-medium text-on-surface-variant">
@@ -230,16 +230,16 @@ export default function Semesters() {
                 {group.semesters.sort((a: any, b: any) => a.semester_number - b.semester_number).map((sem: any, index: number) => {
                   const semSections = sections.filter((s: any) => s.semester_id === sem.id);
                   const styles = [
-                    { card: 'bg-white', blob: 'from-[#e0efeb]', iconBg: 'bg-[#89a8b2]', iconColor: 'text-[#1a365d]', pillBg: 'bg-[#e2edf2]', pillText: 'text-[#2c5282]' },
-                    { card: 'bg-white', blob: 'from-[#d4ecd9]', iconBg: 'bg-[#98c9a3]', iconColor: 'text-[#1d4d29]', pillBg: 'bg-[#e6f4ea]', pillText: 'text-[#276749]' },
-                    { card: 'bg-white', blob: 'from-[#fdf6e3]', iconBg: 'bg-[#e0c082]', iconColor: 'text-[#5c4009]', pillBg: 'bg-[#fbf2d4]', pillText: 'text-[#744210]' },
-                    { card: 'bg-white', blob: 'from-[#f5e4e7]', iconBg: 'bg-[#d69fa8]', iconColor: 'text-[#5d1c28]', pillBg: 'bg-[#fce8eb]', pillText: 'text-[#97266d]' },
+                    { card: 'bg-white dark:bg-gradient-to-br dark:from-blue-800/80 dark:to-blue-950/80 dark:border-blue-500/30 dark:hover:border-blue-400/50 dark:text-white', blob: 'from-[#e0efeb] dark:from-blue-400/15', iconBg: 'bg-[#89a8b2] dark:bg-blue-500/30', iconColor: 'text-[#1a365d] dark:text-white', pillBg: 'bg-[#e2edf2] dark:bg-blue-400/20', pillText: 'text-[#2c5282] dark:text-blue-200' },
+                    { card: 'bg-white dark:bg-gradient-to-br dark:from-emerald-800/80 dark:to-emerald-950/80 dark:border-emerald-500/30 dark:hover:border-emerald-400/50 dark:text-white', blob: 'from-[#d4ecd9] dark:from-emerald-400/15', iconBg: 'bg-[#98c9a3] dark:bg-emerald-500/30', iconColor: 'text-[#1d4d29] dark:text-white', pillBg: 'bg-[#e6f4ea] dark:bg-emerald-400/20', pillText: 'text-[#276749] dark:text-emerald-200' },
+                    { card: 'bg-white dark:bg-gradient-to-br dark:from-purple-800/80 dark:to-purple-950/80 dark:border-purple-500/30 dark:hover:border-purple-400/50 dark:text-white', blob: 'from-[#fdf6e3] dark:from-purple-400/15', iconBg: 'bg-[#e0c082] dark:bg-purple-500/30', iconColor: 'text-[#5c4009] dark:text-white', pillBg: 'bg-[#fbf2d4] dark:bg-purple-400/20', pillText: 'text-[#744210] dark:text-purple-200' },
+                    { card: 'bg-white dark:bg-gradient-to-br dark:from-rose-800/80 dark:to-rose-950/80 dark:border-rose-500/30 dark:hover:border-rose-400/50 dark:text-white', blob: 'from-[#f5e4e7] dark:from-rose-400/15', iconBg: 'bg-[#d69fa8] dark:bg-rose-500/30', iconColor: 'text-[#5d1c28] dark:text-white', pillBg: 'bg-[#fce8eb] dark:bg-rose-400/20', pillText: 'text-[#97266d] dark:text-rose-200' },
                   ];
                   const style = styles[index % styles.length];
 
                   return (
                     <div key={sem.id} className={`flex flex-col p-6 rounded-[2rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-outline-variant/10 hover:-translate-y-1 hover:shadow-[0_20px_40px_rgb(0,0,0,0.06)] transition-all group relative overflow-hidden ${style.card}`}>
-                      <div className={`absolute top-0 right-0 w-[250px] h-[250px] bg-gradient-to-bl ${style.blob} to-transparent rounded-full opacity-70 -translate-y-1/4 translate-x-1/4 blur-2xl pointer-events-none`}></div>
+                      <div className={`absolute top-0 right-0 w-[250px] h-[250px] bg-gradient-to-bl ${style.blob} to-transparent rounded-full opacity-40 -translate-y-1/4 translate-x-1/4 blur-2xl pointer-events-none`}></div>
                       
                       <div className="relative z-10 flex flex-col h-full">
                         <div className="flex justify-between items-start mb-6">
@@ -247,7 +247,7 @@ export default function Semesters() {
                             <Calendar className="w-8 h-8 stroke-[1.5]" />
                           </div>
                           
-                          <div className="flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity bg-white/80 backdrop-blur rounded-xl p-1 shadow-sm border border-outline-variant/20">
+                          <div className="flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity bg-surface-container/80 backdrop-blur rounded-xl p-1 shadow-none border border-outline-variant/20">
                             <button onClick={() => deleteSemester(sem.id)} className="p-1.5 text-on-surface-variant hover:text-error rounded-lg hover:bg-error-container/50 transition-colors" title="Delete Semester">
                               <Trash2 className="w-4 h-4" />
                             </button>
@@ -255,14 +255,14 @@ export default function Semesters() {
                         </div>
                         
                         <div className="mb-8">
-                          <h4 className="text-xl font-bold text-gray-900 leading-tight mb-3 pr-4">Semester {sem.semester_number}</h4>
+                          <h4 className="text-xl font-bold text-gray-900 dark:text-white leading-tight mb-3 pr-4">Semester {sem.semester_number}</h4>
                           <span className={`inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-extrabold tracking-wider ${style.pillBg} ${style.pillText}`}>
                             {sem.type}
                           </span>
                         </div>
                         
                         <div className="mt-auto">
-                          <div className="bg-surface-container-lowest/50 rounded-2xl p-4 flex flex-col gap-3 border border-outline-variant/10 group-hover:bg-white group-hover:shadow-sm transition-all">
+                          <div className="bg-surface-container-lowest/50 rounded-2xl p-4 flex flex-col gap-3 border border-outline-variant/10 group-hover:bg-surface-container group-hover:shadow-none transition-all">
                             <div className="text-[10px] font-extrabold uppercase tracking-widest text-outline flex justify-between items-center">
                               Sections ({semSections.length})
                               <button onClick={() => { setNewSectionSemId(sem.id); setIsSectionModalOpen(true); }} className="text-primary hover:text-primary/80 transition-colors">
@@ -282,7 +282,7 @@ export default function Semesters() {
                                       <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs ${style.iconBg} ${style.iconColor} bg-opacity-30`}>
                                         {sec.name}
                                       </div>
-                                      <span className="text-xs font-bold text-gray-900 flex items-center gap-1.5"><Users className="w-3.5 h-3.5 text-outline" /> {sec.student_strength}</span>
+                                      <span className="text-xs font-bold text-on-surface flex items-center gap-1.5"><Users className="w-3.5 h-3.5 text-outline" /> {sec.student_strength}</span>
                                     </div>
                                     <button onClick={() => deleteSection(sec.id)} className="p-1.5 opacity-0 group-hover/sec:opacity-100 text-on-surface-variant hover:text-error rounded-md transition-all">
                                       <Trash2 className="w-3.5 h-3.5" />

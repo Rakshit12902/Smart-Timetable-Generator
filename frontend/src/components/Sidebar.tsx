@@ -55,7 +55,7 @@ export default function Sidebar() {
   return (
     <aside className="fixed inset-y-0 left-0 w-64 bg-surface-container border-r border-outline-variant/30 flex flex-col transition-transform duration-300 z-20">
       <div className="h-16 flex items-center px-6 border-b border-outline-variant/30">
-        <div className="w-8 h-8 bg-gradient-to-br from-primary to-secondary rounded-lg flex items-center justify-center mr-3 shadow-md">
+        <div className="w-8 h-8 bg-gradient-to-br from-primary to-secondary rounded-lg flex items-center justify-center mr-3 shadow-none">
           <span className="text-on-primary font-bold text-sm">S</span>
         </div>
         <span className="text-lg font-bold text-on-surface tracking-tight">Smart Timetable</span>

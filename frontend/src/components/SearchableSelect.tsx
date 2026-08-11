@@ -71,7 +71,7 @@ export default function SearchableSelect({
           }}
           placeholder={placeholder}
           className={`w-full text-left px-4 py-2.5 pr-10 rounded-xl border bg-surface-container-lowest focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all duration-200 text-on-surface font-medium ${
-            isOpen ? 'border-primary shadow-sm' : 'border-outline-variant/50'
+            isOpen ? 'border-primary shadow-none' : 'border-outline-variant/50'
           } ${
             disabled ? 'opacity-50 cursor-not-allowed' : 'hover:border-outline'
           }`}
