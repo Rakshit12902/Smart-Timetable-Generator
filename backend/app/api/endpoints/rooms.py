@@ -5,28 +5,30 @@ from typing import List
 from uuid import UUID
 
 from app.database import get_db
+from app.models.user import User
+from app.api.deps import get_current_active_user
 from app.models.infrastructure import Room
 from app.schemas.infrastructure import RoomCreate, RoomResponse
 
 router = APIRouter()
 
 @router.get("/", response_model=List[RoomResponse])
-async def read_rooms(skip: int = 0, limit: int = 100, db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(Room).where(Room.deleted_at == None).offset(skip).limit(limit))
+async def read_rooms(skip: int = 0, limit: int = 100, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
+    result = await db.execute(select(Room).where(Room.institution_id == current_user.institution_id).where(Room.deleted_at == None).offset(skip).limit(limit))
     rooms = result.scalars().all()
     return rooms
 
 @router.post("/", response_model=RoomResponse)
-async def create_room(room: RoomCreate, db: AsyncSession = Depends(get_db)):
-    db_room = Room(**room.model_dump())
+async def create_room(room: RoomCreate, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
+    db_room = Room(**room.model_dump(), institution_id=current_user.institution_id)
     db.add(db_room)
     await db.commit()
     await db.refresh(db_room)
     return db_room
 
 @router.delete("/{room_id}")
-async def delete_room(room_id: UUID, db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(Room).where(Room.id == room_id))
+async def delete_room(room_id: UUID, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
+    result = await db.execute(select(Room).where(Room.institution_id == current_user.institution_id).where(Room.id == room_id))
     db_room = result.scalars().first()
     if not db_room:
         raise HTTPException(status_code=404, detail="Room not found")
@@ -35,8 +37,8 @@ async def delete_room(room_id: UUID, db: AsyncSession = Depends(get_db)):
     return {"message": "Room deleted successfully"}
 
 @router.put("/{room_id}", response_model=RoomResponse)
-async def update_room(room_id: UUID, room: RoomCreate, db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(Room).where(Room.id == room_id))
+async def update_room(room_id: UUID, room: RoomCreate, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
+    result = await db.execute(select(Room).where(Room.institution_id == current_user.institution_id).where(Room.id == room_id))
     db_room = result.scalars().first()
     if not db_room:
         raise HTTPException(status_code=404, detail="Room not found")

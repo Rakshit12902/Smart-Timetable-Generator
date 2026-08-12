@@ -5,6 +5,8 @@ from sqlalchemy import func
 from typing import List, Dict, Any
 
 from app.database import get_db
+from app.models.user import User
+from app.api.deps import get_current_active_user
 from app.models.timetable import TimetableEntry, SwapRequest
 from app.models.scheduling import CourseAllocation
 from app.models.faculty import Faculty
@@ -14,12 +16,12 @@ from app.models.core import Section
 router = APIRouter()
 
 @router.get("/")
-async def get_analytics(db: AsyncSession = Depends(get_db)):
+async def get_analytics(db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
     # 1. Fetch Summary Stats
-    total_rooms_query = await db.execute(select(func.count(Room.id)).where(Room.deleted_at == None))
+    total_rooms_query = await db.execute(select(func.count(Room.id)).where(Room.institution_id == current_user.institution_id).where(Room.deleted_at == None))
     total_rooms = total_rooms_query.scalar() or 0
     
-    total_faculty_query = await db.execute(select(func.count(Faculty.id)).where(Faculty.deleted_at == None))
+    total_faculty_query = await db.execute(select(func.count(Faculty.id)).where(Faculty.institution_id == current_user.institution_id).where(Faculty.deleted_at == None))
     total_faculty = total_faculty_query.scalar() or 0
     
     total_classes_query = await db.execute(select(func.count(TimetableEntry.id)).where(TimetableEntry.deleted_at == None))
@@ -29,7 +31,7 @@ async def get_analytics(db: AsyncSession = Depends(get_db)):
     pending_swaps = pending_swaps_query.scalar() or 0
 
     # 2. Room Occupancy
-    rooms_query = await db.execute(select(Room).where(Room.deleted_at == None))
+    rooms_query = await db.execute(select(Room).where(Room.institution_id == current_user.institution_id).where(Room.deleted_at == None))
     rooms = rooms_query.scalars().all()
     
     room_occupancy = []
@@ -58,7 +60,7 @@ async def get_analytics(db: AsyncSession = Depends(get_db)):
     room_occupancy.sort(key=lambda x: x["occupancy"], reverse=True)
 
     # 3. Faculty Workload
-    faculty_query = await db.execute(select(Faculty).where(Faculty.deleted_at == None))
+    faculty_query = await db.execute(select(Faculty).where(Faculty.institution_id == current_user.institution_id).where(Faculty.deleted_at == None))
     faculty_list = faculty_query.scalars().all()
     
     faculty_workload = []

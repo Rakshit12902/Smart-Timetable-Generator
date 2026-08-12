@@ -4,6 +4,8 @@ from sqlalchemy.future import select
 from typing import Any
 
 from app.database import get_db
+from app.models.user import User
+from app.api.deps import get_current_active_user
 from app.models.faculty_preferences import FacultyPreference
 from pydantic import BaseModel, Field
 
@@ -16,11 +18,11 @@ class FacultyPreferenceUpdate(BaseModel):
     max_consecutive_hours: int = Field(default=2, ge=1, le=4)
 
 @router.get("/{faculty_id}")
-async def get_faculty_preference(faculty_id: str, db: AsyncSession = Depends(get_db)) -> Any:
+async def get_faculty_preference(faculty_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)) -> Any:
     """
     Get preferences for a specific faculty member.
     """
-    result = await db.execute(select(FacultyPreference).filter(FacultyPreference.faculty_id == faculty_id))
+    result = await db.execute(select(FacultyPreference).where(FacultyPreference.institution_id == current_user.institution_id).filter(FacultyPreference.faculty_id == faculty_id))
     pref = result.scalars().first()
     
     if not pref:
@@ -38,12 +40,12 @@ async def get_faculty_preference(faculty_id: str, db: AsyncSession = Depends(get
 async def update_faculty_preference(
     faculty_id: str,
     pref_in: FacultyPreferenceUpdate,
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)
 ) -> Any:
     """
     Update or create preferences for a specific faculty member.
     """
-    result = await db.execute(select(FacultyPreference).filter(FacultyPreference.faculty_id == faculty_id))
+    result = await db.execute(select(FacultyPreference).where(FacultyPreference.institution_id == current_user.institution_id).filter(FacultyPreference.faculty_id == faculty_id))
     pref = result.scalars().first()
     
     if pref:

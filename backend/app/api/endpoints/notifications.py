@@ -4,6 +4,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from typing import List, Dict, Any
 from app.database import get_db
+from app.models.user import User
+from app.api.deps import get_current_active_user
 from app.models.notification import Notification
 from pydantic import BaseModel
 
@@ -18,9 +20,9 @@ class NotificationResponse(BaseModel):
 
 @router.get("/")
 @router.get("/{recipient_id}")
-async def get_notifications(recipient_id: str = "All", db: AsyncSession = Depends(get_db)):
+async def get_notifications(recipient_id: str = "All", db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
     result = await db.execute(
-        select(Notification)
+        select(Notification).where(Notification.institution_id == current_user.institution_id)
         .where((Notification.recipient_id == recipient_id) | (Notification.recipient_id == "All"))
         .order_by(Notification.created_at.desc())
         .limit(20)
@@ -38,8 +40,8 @@ async def get_notifications(recipient_id: str = "All", db: AsyncSession = Depend
     ]
 
 @router.post("/{notification_id}/read")
-async def mark_as_read(notification_id: str, db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(Notification).where(Notification.id == uuid.UUID(notification_id)))
+async def mark_as_read(notification_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
+    result = await db.execute(select(Notification).where(Notification.institution_id == current_user.institution_id).where(Notification.id == uuid.UUID(notification_id)))
     notification = result.scalars().first()
     if notification:
         notification.is_read = True

@@ -1,7 +1,8 @@
 from fastapi import APIRouter
-from app.api.endpoints import departments, programs, faculty, rooms, subjects, academic, allocations, timetable, notifications, ical, preferences, swaps, analytics
+from app.api.endpoints import departments, programs, faculty, rooms, subjects, academic, allocations, timetable, notifications, ical, preferences, swaps, analytics, auth
 
 api_router = APIRouter()
+api_router.include_router(auth.router, prefix="/auth", tags=["auth"])
 api_router.include_router(departments.router, prefix="/departments", tags=["departments"])
 api_router.include_router(programs.router, prefix="/programs", tags=["programs"])
 api_router.include_router(faculty.router, prefix="/faculty", tags=["faculty"])
