@@ -59,6 +59,8 @@ class Section(Base):
     semester_id = Column(UUID(as_uuid=True), ForeignKey('semesters.id'), nullable=False)
     name = Column(String(50), nullable=False)
     student_strength = Column(Integer, nullable=False, default=60)
+    home_room_id = Column(UUID(as_uuid=True), ForeignKey('rooms.id'), nullable=True)
+    home_lab_room_id = Column(UUID(as_uuid=True), ForeignKey('rooms.id'), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     deleted_at = Column(DateTime, nullable=True)

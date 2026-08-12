@@ -194,27 +194,48 @@ def generate_timetable(
                 )
                 
             # B3. Inter-Building Travel Buffer (Prevent back-to-back if different buildings)
-            for s in range(len(TIMESLOTS) - 1):
-                for r1 in rooms:
-                    for r2 in rooms:
-                        b1 = r1.get('building_name')
-                        b2 = r2.get('building_name')
-                        if b1 and b2 and b1 != b2:
-                            # If faculty is in r1 at slot s, they cannot be in r2 at slot s+1
-                            sum_r1 = sum(x[(a_id, d, s, r1['id'])] for a_id in alloc_ids if (a_id, d, s, r1['id']) in x)
-                            sum_r2 = sum(x[(a_id, d, s+1, r2['id'])] for a_id in alloc_ids if (a_id, d, s+1, r2['id']) in x)
-                            # Implication: if sum_r1 is 1, sum_r2 must be 0
-                            b_r1_active = model.NewBoolVar(f"f{f_id}_d{d}_s{s}_r{r1['id']}")
-                            model.Add(sum_r1 == 1).OnlyEnforceIf(b_r1_active)
-                            model.Add(sum_r1 == 0).OnlyEnforceIf(b_r1_active.Not())
-                            model.Add(sum_r2 == 0).OnlyEnforceIf(b_r1_active)
+            # Optimization: Pre-group rooms by building to avoid quadratic room loops
+            rooms_by_building = collections.defaultdict(list)
+            for r in rooms:
+                b_name = r.get('building_name')
+                if b_name:
+                    rooms_by_building[b_name].append(r['id'])
+                    
+            if len(rooms_by_building) > 1:
+                for s in range(len(TIMESLOTS) - 1):
+                    for b1_name, r1_ids in rooms_by_building.items():
+                        # Sum of variables for faculty in building 1 at slot s
+                        sum_b1 = sum(
+                            x[(a_id, d, s, r_id)]
+                            for a_id in alloc_ids
+                            for r_id in r1_ids
+                            if (a_id, d, s, r_id) in x
+                        )
+                        # Sum of variables for faculty in ANY OTHER building at slot s+1
+                        sum_other_b = sum(
+                            x[(a_id, d, s+1, r_id)]
+                            for a_id in alloc_ids
+                            for b2_name, r2_ids in rooms_by_building.items() if b2_name != b1_name
+                            for r_id in r2_ids
+                            if (a_id, d, s+1, r_id) in x
+                        )
+                        # Implication: if sum_b1 is 1, sum_other_b must be 0
+                        # Equivalently: sum_b1 + sum_other_b <= 1
+                        if type(sum_b1) != int and type(sum_other_b) != int: # meaning they have actual variables
+                            model.Add(sum_b1 + sum_other_b <= 1)
 
-    # C. Section No-Overlap
+    # C. Section No-Overlap & NEW HARD CONSTRAINT: Home Room
     section_allocs = collections.defaultdict(list)
     for alloc in allocations:
         section_allocs[alloc['section_id']].append(alloc['id'])
         
+    section_home_room = {s['id']: s.get('home_room_id') for s in sections}
+    section_home_lab = {s['id']: s.get('home_lab_room_id') for s in sections}
+    
+    global_home_room_indicators = collections.defaultdict(list)
+
     for s_id, alloc_ids in section_allocs.items():
+        # C1. Section No-Overlap (prevent section from being in 2 places at once)
         for d in range(len(DAYS)):
             for s in range(len(TIMESLOTS)):
                 model.AddAtMostOne(
@@ -223,6 +244,66 @@ def generate_timetable(
                     for r in rooms
                     if (a_id, d, s, r['id']) in x
                 )
+                
+        # C2. NEW HARD CONSTRAINT: Fixed Theory Room per Section (Optimized)
+        theory_allocs = [a for a in allocations if a['id'] in alloc_ids 
+                         and not (a.get('is_lab', False) or a.get('lab_block_size', 1) > 1)]
+        
+        if theory_allocs:
+            # Eligible theory rooms for this section based on x dict (must be instantiated)
+            eligible_rooms = [r for r in rooms if any(
+                (a['id'], d, sl, r['id']) in x 
+                for a in theory_allocs 
+                for d in range(len(DAYS)) 
+                for sl in range(len(TIMESLOTS))
+            )]
+            
+            room_indicators = {}
+            for r in eligible_rooms:
+                var = model.NewBoolVar(f"home_room_s{s_id}_r{r['id']}")
+                room_indicators[r['id']] = var
+                global_home_room_indicators[r['id']].append(var)
+                
+            if room_indicators:
+                model.AddExactlyOne(room_indicators.values())
+                
+            for r_id, indicator in room_indicators.items():
+                room_vars = [x[(a['id'], d, sl, r_id)] 
+                             for a in theory_allocs 
+                             for d in range(len(DAYS)) 
+                             for sl in range(len(TIMESLOTS)) 
+                             if (a['id'], d, sl, r_id) in x]
+                if room_vars:
+                    # If indicator is 0, sum must be 0 (meaning room is NOT used for this section's theory)
+                    model.Add(sum(room_vars) <= indicator * len(room_vars))
+                    
+            pre_assigned = section_home_room.get(s_id)
+            if pre_assigned and pre_assigned in room_indicators:
+                model.Add(room_indicators[pre_assigned] == 1)
+                
+        # C3. NEW SOFT/HARD CONSTRAINT: Prefer same lab room per section
+        lab_allocs = [a for a in allocations if a['id'] in alloc_ids
+                      and (a.get('is_lab', False) or a.get('lab_block_size', 1) > 1)]
+        if len(lab_allocs) > 1:
+            pre_lab = section_home_lab.get(s_id)
+            if pre_lab:
+                # Force hard constraint if pre-assigned
+                for a in lab_allocs:
+                    for d in range(len(DAYS)):
+                        for sl in range(len(TIMESLOTS)):
+                            for r in rooms:
+                                key = (a['id'], d, sl, r['id'])
+                                if key in x and r['id'] != pre_lab:
+                                    model.Add(x[key] == 0)
+            else:
+                # We will add soft constraint in objective loop
+                pass
+
+    # C4. Enforce Home Room Exclusivity
+    # A room can be the Theory Home Room for AT MOST ONE section.
+    for r_id, indicators in global_home_room_indicators.items():
+        if len(indicators) > 1:
+            model.AddAtMostOne(indicators)
 
     # D. Room No-Overlap
     for r in rooms:
@@ -269,6 +350,26 @@ def generate_timetable(
                 objective_terms.append(var * -10)
             else:
                 objective_terms.append(var * 5)
+                
+    # Add Soft Constraint terms for Labs using the same room
+    for s_id, alloc_ids in section_allocs.items():
+        lab_allocs = [a for a in allocations if a['id'] in alloc_ids
+                      and (a.get('is_lab', False) or a.get('lab_block_size', 1) > 1)]
+        if len(lab_allocs) > 1 and not section_home_lab.get(s_id):
+            for r in rooms:
+                if 'lab' not in str(r.get('type', '')).lower():
+                    continue
+                uses = []
+                for a in lab_allocs:
+                    for d in range(len(DAYS)):
+                        for sl in range(len(TIMESLOTS)):
+                            key = (a['id'], d, sl, r['id'])
+                            if key in x:
+                                uses.append(x[key])
+                if uses:
+                    # Reward: +15 for each lab slot in the same room
+                    for use_var in uses:
+                        objective_terms.append(use_var * 15)
                 
         # Faculty Preference Soft Constraints
         fac_id = next((a['faculty_id'] for a in allocations if a['id'] == a_id), None)

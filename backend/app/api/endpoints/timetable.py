@@ -1,4 +1,5 @@
 import uuid
+import asyncio
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
@@ -79,8 +80,13 @@ async def trigger_generation(req: GenerateRequest, db: AsyncSession = Depends(ge
             "is_lab": is_lab,
             "lab_block_size": getattr(subject, 'lab_block_size', 2) if is_lab else 1
         })
-    room_data = [{"id": str(r.id), "capacity": r.capacity, "type": r.type} for r in rooms]
-    section_data = [{"id": str(s.id), "student_strength": s.student_strength} for s in sections]
+    room_data = [{"id": str(r.id), "capacity": r.capacity, "type": r.type, "building_name": r.building_name} for r in rooms]
+    section_data = [{
+        "id": str(s.id), 
+        "student_strength": s.student_strength,
+        "home_room_id": str(s.home_room_id) if s.home_room_id else None,
+        "home_lab_room_id": str(s.home_lab_room_id) if s.home_lab_room_id else None
+    } for s in sections]
     
     existing_schedules = []
     if req.semester_id or req.section_id:
@@ -125,13 +131,16 @@ async def trigger_generation(req: GenerateRequest, db: AsyncSession = Depends(ge
     }
     
     try:
-        results = generate_timetable(
+        loop = asyncio.get_running_loop()
+        results = await loop.run_in_executor(
+            None,
+            generate_timetable,
             alloc_data, 
             room_data, 
             section_data, 
             existing_schedules,
             pref_data,
-            solver_time_limit=req.solver_time_limit
+            req.solver_time_limit
         )
         
         # Clear existing timetable for this scope

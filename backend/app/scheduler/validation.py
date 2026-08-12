@@ -49,14 +49,18 @@ async def validate_move(
     subject_query = await db.execute(select(Subject).where(Subject.id == alloc.subject_id))
     subject = subject_query.scalars().first()
     
-    # 3. Check Room Capacity
-    if section and new_room.capacity < section.student_strength:
-        is_lab = bool(subject and (subject.type in ['Practical', 'Lab'] or getattr(subject, 'weekly_lab_hours', 0) > 0))
-        # If it's a lab, we only need capacity for 30 (since labs are done in batches typically, as per engine rules)
-        # In engine.py: `r_cap < min(sec_size, 30)`
-        required_capacity = min(section.student_strength, 30) if is_lab else section.student_strength
-        if new_room.capacity < required_capacity:
-            conflicts.append(f"Room capacity ({new_room.capacity}) is less than required ({required_capacity}).")
+    # 3. Check Room Capacity & Home Room constraints
+    is_lab = bool(subject and (subject.type in ['Practical', 'Lab'] or getattr(subject, 'weekly_lab_hours', 0) > 0))
+    if section:
+        if new_room.capacity < section.student_strength:
+            required_capacity = min(section.student_strength, 30) if is_lab else section.student_strength
+            if new_room.capacity < required_capacity:
+                conflicts.append(f"Room capacity ({new_room.capacity}) is less than required ({required_capacity}).")
+                
+        if is_lab and section.home_lab_room_id and str(section.home_lab_room_id) != new_room_id:
+            conflicts.append(f"Move violates Home Lab Room constraint. This section must use lab room {section.home_lab_room_id}.")
+        elif not is_lab and section.home_room_id and str(section.home_room_id) != new_room_id:
+            conflicts.append(f"Move violates Home Room constraint. This section must use room {section.home_room_id}.")
 
     from datetime import datetime
     parsed_start_time = datetime.strptime(new_start_time, "%H:%M").time()

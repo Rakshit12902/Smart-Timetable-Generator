@@ -48,6 +48,7 @@ async def get_analytics(db: AsyncSession = Depends(get_db)):
         
         room_occupancy.append({
             "room_name": f"{room.room_number} ({room.type})",
+            "room_type": room.type,
             "capacity": room.capacity,
             "occupancy": occupancy_percentage,
             "used_slots": used_slots

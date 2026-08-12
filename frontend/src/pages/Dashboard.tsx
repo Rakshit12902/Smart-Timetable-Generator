@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { fetchApi } from '../api';
 import { 
-  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer,
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend, Sector
 } from 'recharts';
 import { LayoutDashboard, Users, DoorOpen, CalendarCheck, RefreshCw, AlertCircle } from 'lucide-react';
@@ -157,12 +157,11 @@ export default function Dashboard() {
           
           <div className="h-[320px] w-full">
             <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={data.room_occupancy} margin={{ top: 20, right: 30, left: -10, bottom: 0 }}>
+                <BarChart data={data.room_occupancy} margin={{ top: 20, right: 30, left: -10, bottom: 0 }}>
                   <defs>
-                    <linearGradient id="colorOccupancyLine" x1="0" y1="0" x2="1" y2="0">
-                      <stop offset="0%" stopColor="#3b82f6" />
-                      <stop offset="50%" stopColor="#06b6d4" />
-                      <stop offset="100%" stopColor="#10b981" />
+                    <linearGradient id="colorOccupancyBar" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#3b82f6" stopOpacity={0.9} />
+                      <stop offset="100%" stopColor="#06b6d4" stopOpacity={0.9} />
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#334155" opacity={0.6} />
@@ -183,28 +182,34 @@ export default function Dashboard() {
                     dx={-10}
                   />
                   <RechartsTooltip 
-                    cursor={{ stroke: '#334155', strokeWidth: 1, strokeDasharray: '4 4' }}
+                    cursor={{ fill: '#334155', opacity: 0.2 }}
                     contentStyle={{ borderRadius: '12px', border: '1px solid #1e293b', backgroundColor: '#0f172a', boxShadow: '0 8px 16px -4px rgb(0 0 0 / 0.5)', padding: '12px' }}
                     formatter={(value: number) => [`${Number(value).toFixed(1)}%`, 'Occupancy']}
                     labelStyle={{ color: '#f1f5f9', fontWeight: 600, marginBottom: '4px' }}
                     itemStyle={{ color: '#3b82f6' }}
                   />
-                  <Line 
-                    type="monotone" 
+                  <Bar 
                     dataKey="occupancy" 
-                    stroke="url(#colorOccupancyLine)" 
-                    strokeWidth={4}
-                    dot={false}
-                    activeDot={{ r: 6, strokeWidth: 2, stroke: '#0f172a', fill: '#3b82f6' }}
+                    radius={[6, 6, 0, 0]}
+                    maxBarSize={40}
                     animationDuration={1500}
-                  />
-                </LineChart>
+                  >
+                    {data.room_occupancy.map((entry: any, index: number) => {
+                      let fill = '#3b82f6'; // Default (e.g. Classroom)
+                      const type = (entry.room_type || '').toLowerCase();
+                      if (type.includes('lab')) fill = '#8b5cf6'; // Purple for Labs
+                      else if (type.includes('seminar') || type.includes('hall')) fill = '#f59e0b'; // Amber for Seminar Halls
+                      
+                      return <Cell key={`cell-${index}`} fill={fill} />;
+                    })}
+                  </Bar>
+                </BarChart>
             </ResponsiveContainer>
           </div>
-          <div className="flex items-center justify-center gap-6 mt-2 text-[10px] font-bold text-on-surface-variant uppercase tracking-wider">
-            <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-rose-500"></span> &gt;80% (Overutilized)</div>
-            <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-indigo-600"></span> 30-80% (Optimal)</div>
-            <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-green-500"></span> &lt;30% (Underutilized)</div>
+          <div className="flex items-center justify-center gap-6 mt-4 text-[11px] font-bold text-on-surface-variant tracking-wide">
+            <div className="flex items-center gap-2"><span className="w-3 h-3 rounded bg-blue-500"></span> Classrooms</div>
+            <div className="flex items-center gap-2"><span className="w-3 h-3 rounded bg-purple-500"></span> Labs</div>
+            <div className="flex items-center gap-2"><span className="w-3 h-3 rounded bg-amber-500"></span> Seminar Halls</div>
           </div>
         </div>
 

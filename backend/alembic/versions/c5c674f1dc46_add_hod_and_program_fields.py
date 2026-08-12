@@ -21,12 +21,12 @@ def upgrade() -> None:
         batch_op.add_column(sa.Column('code', sa.String(length=50), nullable=True))
         batch_op.add_column(sa.Column('department_id', sa.Uuid(), nullable=True))
         batch_op.add_column(sa.Column('total_semesters', sa.Integer(), nullable=True))
-        batch_op.create_foreign_key(None, 'departments', ['department_id'], ['id'])
+        batch_op.create_foreign_key('fk_programs_departments', 'departments', ['department_id'], ['id'])
 
 
 def downgrade() -> None:
     with op.batch_alter_table('programs') as batch_op:
-        batch_op.drop_constraint(None, type_='foreignkey')
+        batch_op.drop_constraint('fk_programs_departments', type_='foreignkey')
         batch_op.drop_column('total_semesters')
         batch_op.drop_column('department_id')
         batch_op.drop_column('code')

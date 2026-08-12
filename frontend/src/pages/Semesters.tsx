@@ -8,6 +8,7 @@ export default function Semesters() {
   const [semesters, setSemesters] = useState<any[]>([]);
   const [sections, setSections] = useState<any[]>([]);
   const [programs, setPrograms] = useState<any[]>([]);
+  const [rooms, setRooms] = useState<any[]>([]);
   
   const [isSemesterModalOpen, setIsSemesterModalOpen] = useState(false);
   const [isSectionModalOpen, setIsSectionModalOpen] = useState(false);
@@ -20,6 +21,8 @@ export default function Semesters() {
   const [newSectionName, setNewSectionName] = useState('Section A');
   const [newSectionStrength, setNewSectionStrength] = useState('60');
   const [newSectionSemId, setNewSectionSemId] = useState('');
+  const [newSectionHomeRoomId, setNewSectionHomeRoomId] = useState('');
+  const [newSectionHomeLabRoomId, setNewSectionHomeLabRoomId] = useState('');
   
   const [loading, setLoading] = useState(true);
 
@@ -29,14 +32,16 @@ export default function Semesters() {
 
   const loadData = async () => {
     try {
-      const [sems, secs, progs] = await Promise.all([
+      const [sems, secs, progs, rms] = await Promise.all([
         fetchApi('/academic/semesters/'),
         fetchApi('/academic/sections/'),
-        fetchApi('/programs/')
+        fetchApi('/programs/'),
+        fetchApi('/rooms/')
       ]);
       setSemesters(sems);
       setSections(secs);
       setPrograms(progs);
+      setRooms(rms);
       if (progs.length > 0) setNewProgramId(progs[0].id);
       if (sems.length > 0) setNewSectionSemId(sems[0].id);
     } catch (err) {
@@ -68,16 +73,26 @@ export default function Semesters() {
   const handleCreateSection = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await fetchApi('/academic/sections/', {
-        method: 'POST',
-        body: JSON.stringify({
+      const body: any = {
           institution_id: DEFAULT_INSTITUTION_ID,
           semester_id: newSectionSemId,
           name: newSectionName,
           student_strength: parseInt(newSectionStrength)
-        })
+      };
+      if (newSectionHomeRoomId) body.home_room_id = newSectionHomeRoomId;
+      if (newSectionHomeLabRoomId) body.home_lab_room_id = newSectionHomeLabRoomId;
+      
+      await fetchApi('/academic/sections/', {
+        method: 'POST',
+        body: JSON.stringify(body)
       });
       setIsSectionModalOpen(false);
+      
+      // Reset state
+      setNewSectionName('Section ' + String.fromCharCode(65 + sections.length % 26));
+      setNewSectionHomeRoomId('');
+      setNewSectionHomeLabRoomId('');
+      
       loadData();
     } catch (err) {
       console.error(err);
@@ -282,7 +297,15 @@ export default function Semesters() {
                                       <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs ${style.iconBg} ${style.iconColor} bg-opacity-30`}>
                                         {sec.name}
                                       </div>
-                                      <span className="text-xs font-bold text-on-surface flex items-center gap-1.5"><Users className="w-3.5 h-3.5 text-outline" /> {sec.student_strength}</span>
+                                      <div className="flex flex-col">
+                                        <span className="text-xs font-bold text-on-surface flex items-center gap-1.5"><Users className="w-3.5 h-3.5 text-outline" /> {sec.student_strength}</span>
+                                        {(sec.home_room_id || sec.home_lab_room_id) && (
+                                          <div className="text-[9px] text-outline mt-0.5 flex items-center gap-2">
+                                            {sec.home_room_id && <span>Th: {rooms.find(r => r.id === sec.home_room_id)?.room_number || 'Auto'}</span>}
+                                            {sec.home_lab_room_id && <span>Lab: {rooms.find(r => r.id === sec.home_lab_room_id)?.room_number || 'Auto'}</span>}
+                                          </div>
+                                        )}
+                                      </div>
                                     </div>
                                     <button onClick={() => deleteSection(sec.id)} className="p-1.5 opacity-0 group-hover/sec:opacity-100 text-on-surface-variant hover:text-error rounded-md transition-all">
                                       <Trash2 className="w-3.5 h-3.5" />
@@ -347,6 +370,24 @@ export default function Semesters() {
           <div>
             <label className="block text-sm font-medium text-on-surface">Student Strength</label>
             <input required type="number" min="1" value={newSectionStrength} onChange={(e) => setNewSectionStrength(e.target.value)} className="mt-1 block w-full rounded-xl border border-outline-variant/50 py-2 px-3 bg-surface-container-lowest" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-on-surface mb-1">Home Room (Theory)</label>
+            <SearchableSelect 
+              value={newSectionHomeRoomId} 
+              onChange={(val) => setNewSectionHomeRoomId(val)} 
+              options={[{value: '', label: 'Auto (Solver will assign)'}, ...rooms.filter(r => r.type === 'Classroom' || !r.type.toLowerCase().includes('lab')).map(r => ({ value: r.id, label: `${r.room_number} (Cap: ${r.capacity})` }))]}
+              placeholder="Auto-assign"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-on-surface mb-1">Home Lab Room</label>
+            <SearchableSelect 
+              value={newSectionHomeLabRoomId} 
+              onChange={(val) => setNewSectionHomeLabRoomId(val)} 
+              options={[{value: '', label: 'Auto (Solver will assign)'}, ...rooms.filter(r => r.type.toLowerCase().includes('lab')).map(r => ({ value: r.id, label: `${r.room_number} (Cap: ${r.capacity})` }))]}
+              placeholder="Auto-assign"
+            />
           </div>
           <button type="submit" className="w-full mt-4 bg-primary text-on-primary py-2 rounded-xl">Create Section</button>
         </form>

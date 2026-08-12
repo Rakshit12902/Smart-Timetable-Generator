@@ -26,6 +26,8 @@ class SectionBase(BaseModel):
     semester_id: UUID
     name: str
     student_strength: int = 60
+    home_room_id: Optional[UUID] = None
+    home_lab_room_id: Optional[UUID] = None
 
 class SectionCreate(SectionBase):
     pass
