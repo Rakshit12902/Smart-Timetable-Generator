@@ -57,6 +57,7 @@ class Section(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     institution_id = Column(UUID(as_uuid=True), ForeignKey('institutions.id'), nullable=False)
     semester_id = Column(UUID(as_uuid=True), ForeignKey('semesters.id'), nullable=False)
+    user_id = Column(UUID(as_uuid=True), ForeignKey('users.id'), nullable=True)
     name = Column(String(50), nullable=False)
     student_strength = Column(Integer, nullable=False, default=60)
     home_room_id = Column(UUID(as_uuid=True), ForeignKey('rooms.id'), nullable=True)

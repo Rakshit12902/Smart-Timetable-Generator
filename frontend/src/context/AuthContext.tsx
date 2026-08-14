@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback, useMemo } from 'react';
 import { fetchApi } from '../api';
 
 interface User {
@@ -8,6 +8,8 @@ interface User {
   first_name: string;
   last_name: string;
   institution_id: string;
+  context_id?: string;
+  context_name?: string;
 }
 
 interface AuthContextType {
@@ -19,6 +21,8 @@ interface AuthContextType {
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+import { useAuthStore } from '../store/authStore';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -35,22 +39,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const login = (newToken: string, newUser: User) => {
+  useEffect(() => {
+    if (user) {
+      // Sync with Zustand authStore, capitalizing role (e.g. "FACULTY" -> "Faculty")
+      const formattedRole = user.role.charAt(0).toUpperCase() + user.role.slice(1).toLowerCase();
+      useAuthStore.getState().setAuth(
+        formattedRole as any, 
+        user.context_id || user.institution_id || user.id, 
+        user.context_name || `${user.first_name} ${user.last_name}`
+      );
+    } else {
+      useAuthStore.getState().logout();
+    }
+  }, [user]);
+
+  const login = useCallback((newToken: string, newUser: User) => {
     setToken(newToken);
     setUser(newUser);
     localStorage.setItem('token', newToken);
     localStorage.setItem('user', JSON.stringify(newUser));
-  };
+  }, []);
 
-  const logout = () => {
+  const logout = useCallback(() => {
     setToken(null);
     setUser(null);
     localStorage.removeItem('token');
     localStorage.removeItem('user');
-  };
+  }, []);
+
+  const value = useMemo(() => ({
+    user,
+    token,
+    login,
+    logout,
+    isAuthenticated: !!token
+  }), [user, token, login, logout]);
 
   return (
-    <AuthContext.Provider value={{ user, token, login, logout, isAuthenticated: !!token }}>
+    <AuthContext.Provider value={value}>
       {children}
     </AuthContext.Provider>
   );

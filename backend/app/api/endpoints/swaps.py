@@ -75,7 +75,7 @@ async def create_swap_request(req: SwapCreateRequest, db: AsyncSession = Depends
 
 @router.get("/")
 async def get_swap_requests(faculty_id: Optional[str] = None, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
-    query = select(SwapRequest).where(SwapRequest.institution_id == current_user.institution_id)
+    query = select(SwapRequest)
     if faculty_id:
         # Get requests sent BY this faculty or sent TO this faculty
         query = query.where(or_(
@@ -144,7 +144,7 @@ async def get_swap_requests(faculty_id: Optional[str] = None, db: AsyncSession =
 
 @router.put("/{swap_id}/approve")
 async def approve_swap(swap_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
-    swap_query = await db.execute(select(SwapRequest).where(SwapRequest.institution_id == current_user.institution_id).where(SwapRequest.id == uuid.UUID(swap_id)))
+    swap_query = await db.execute(select(SwapRequest).where(SwapRequest.id == uuid.UUID(swap_id)))
     swap = swap_query.scalars().first()
     
     if not swap:
@@ -208,7 +208,7 @@ async def approve_swap(swap_id: str, db: AsyncSession = Depends(get_db), current
 
 @router.put("/{swap_id}/reject")
 async def reject_swap(swap_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
-    swap_query = await db.execute(select(SwapRequest).where(SwapRequest.institution_id == current_user.institution_id).where(SwapRequest.id == uuid.UUID(swap_id)))
+    swap_query = await db.execute(select(SwapRequest).where(SwapRequest.id == uuid.UUID(swap_id)))
     swap = swap_query.scalars().first()
     
     if not swap:

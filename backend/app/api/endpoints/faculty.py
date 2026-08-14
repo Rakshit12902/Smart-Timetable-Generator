@@ -6,7 +6,7 @@ from typing import List
 from uuid import UUID
 
 from app.database import get_db
-from app.models.user import User
+from app.models.user import User, RoleEnum
 from app.api.deps import get_current_active_user
 from app.models.faculty import Faculty, faculty_subjects
 from app.schemas.faculty import FacultyCreate, FacultyResponse
@@ -30,7 +30,25 @@ async def create_faculty(faculty: FacultyCreate, db: AsyncSession = Depends(get_
     data = faculty.model_dump()
     subject_ids = data.pop('subject_ids', [])
     
+    # Check if email is provided
+    email = data.get('email')
+    
     db_faculty = Faculty(**data)
+    
+    if email:
+        # Create a linked user
+        new_user = User(
+            email=email,
+            first_name=db_faculty.first_name,
+            last_name=db_faculty.last_name,
+            role=RoleEnum.FACULTY,
+            institution_id=current_user.institution_id
+        )
+        db.add(new_user)
+        await db.commit()
+        await db.refresh(new_user)
+        db_faculty.user_id = new_user.id
+        
     db.add(db_faculty)
     await db.commit()
     await db.refresh(db_faculty)
@@ -61,11 +79,37 @@ async def update_faculty(faculty_id: UUID, faculty: FacultyCreate, db: AsyncSess
     if not db_faculty:
         raise HTTPException(status_code=404, detail="Faculty not found")
     
-    data = faculty.model_dump()
+    data = faculty.model_dump(exclude_unset=True)
     subject_ids = data.pop('subject_ids', [])
+    new_email = data.get('email')
+    
+    # Do not let frontend nullify user_id accidentally
+    if 'user_id' in data and data['user_id'] is None:
+        data.pop('user_id')
     
     for key, value in data.items():
         setattr(db_faculty, key, value)
+        
+    # Sync with User table
+    if db_faculty.user_id:
+        user_result = await db.execute(select(User).where(User.id == db_faculty.user_id))
+        user_record = user_result.scalars().first()
+        if user_record:
+            user_record.email = new_email
+            user_record.first_name = db_faculty.first_name
+            user_record.last_name = db_faculty.last_name
+    elif new_email:
+        # Create a linked user if one didn't exist
+        new_user = User(
+            email=new_email,
+            first_name=db_faculty.first_name,
+            last_name=db_faculty.last_name,
+            role=RoleEnum.FACULTY,
+            institution_id=current_user.institution_id
+        )
+        db.add(new_user)
+        await db.flush()
+        db_faculty.user_id = new_user.id
         
     # Update subjects
     await db.execute(delete(faculty_subjects).where(faculty_subjects.c.faculty_id == faculty_id))

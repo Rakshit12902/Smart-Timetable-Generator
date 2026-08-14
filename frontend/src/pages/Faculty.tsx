@@ -16,6 +16,7 @@ export default function Faculty() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [newFirstName, setNewFirstName] = useState('');
   const [newLastName, setNewLastName] = useState('');
+  const [newEmail, setNewEmail] = useState('');
   const [newCode, setNewCode] = useState('');
   const [newDesignation, setNewDesignation] = useState('Professor');
   const [newDeptId, setNewDeptId] = useState('');
@@ -74,6 +75,7 @@ export default function Faculty() {
         employee_code: newCode,
         first_name: newFirstName,
         last_name: newLastName,
+        email: newEmail,
         designation: newDesignation,
         institution_id: DEFAULT_INSTITUTION_ID,
         department_id: newDeptId,
@@ -108,6 +110,7 @@ export default function Faculty() {
     setEditingId(faculty.id);
     setNewFirstName(faculty.first_name);
     setNewLastName(faculty.last_name);
+    setNewEmail(faculty.email || '');
     setNewCode(faculty.employee_code);
     setNewDesignation(faculty.designation);
     setNewDeptId(faculty.department_id);
@@ -119,6 +122,7 @@ export default function Faculty() {
     setEditingId(null);
     setNewFirstName('');
     setNewLastName('');
+    setNewEmail('');
     setNewCode('');
     setNewDesignation('Professor');
     setSelectedSubjectIds([]);
@@ -391,16 +395,28 @@ export default function Faculty() {
               />
             </div>
           </div>
-          <div>
-            <label className="block text-sm font-medium text-on-surface">Employee Code</label>
-            <input 
-              required
-              type="text" 
-              value={newCode} 
-              onChange={(e) => setNewCode(e.target.value)}
-              className="mt-1 block w-full rounded-xl border border-outline-variant/50 py-2 px-3 text-on-surface bg-surface-container-lowest focus:ring-2 focus:ring-primary"
-              placeholder="e.g. FAC001"
-            />
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-on-surface">Employee Code</label>
+              <input 
+                required
+                type="text" 
+                value={newCode} 
+                onChange={(e) => setNewCode(e.target.value)}
+                className="mt-1 block w-full rounded-xl border border-outline-variant/50 py-2 px-3 text-on-surface bg-surface-container-lowest focus:ring-2 focus:ring-primary"
+                placeholder="e.g. FAC001"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-on-surface">Email (For Login)</label>
+              <input 
+                type="email" 
+                value={newEmail} 
+                onChange={(e) => setNewEmail(e.target.value)}
+                className="mt-1 block w-full rounded-xl border border-outline-variant/50 py-2 px-3 text-on-surface bg-surface-container-lowest focus:ring-2 focus:ring-primary"
+                placeholder="Required for portal access"
+              />
+            </div>
           </div>
           <div>
             <label className="block text-sm font-medium text-on-surface mb-1">Designation</label>

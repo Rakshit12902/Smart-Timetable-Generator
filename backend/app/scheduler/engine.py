@@ -299,11 +299,10 @@ def generate_timetable(
                 # We will add soft constraint in objective loop
                 pass
 
-    # C4. Enforce Home Room Exclusivity
-    # A room can be the Theory Home Room for AT MOST ONE section.
-    for r_id, indicators in global_home_room_indicators.items():
-        if len(indicators) > 1:
-            model.AddAtMostOne(indicators)
+    # C4. Enforce Home Room Exclusivity - REMOVED
+    # We no longer force a room to be the Home Room for AT MOST ONE section,
+    # because if Sections > Rooms, this constraint makes the model infeasible.
+    # Room No-Overlap (D) naturally prevents collisions in the same timeslot.
 
     # D. Room No-Overlap
     for r in rooms:

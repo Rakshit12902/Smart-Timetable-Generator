@@ -7,6 +7,7 @@ class FacultyBase(BaseModel):
     employee_code: str
     first_name: str
     last_name: str
+    email: Optional[str] = None
     designation: Optional[str] = None
     specialization: Optional[str] = None
     min_weekly_hours: int = 0

@@ -121,7 +121,9 @@ async def trigger_generation(req: GenerateRequest, db: AsyncSession = Depends(ge
                     "start_time": e.start_time
                 })
     
-    prefs_result = await db.execute(select(FacultyPreference).where(FacultyPreference.institution_id == current_user.institution_id))
+    faculties_result = await db.execute(select(Faculty.id).where(Faculty.institution_id == current_user.institution_id))
+    fac_ids = [str(fid) for fid in faculties_result.scalars().all()]
+    prefs_result = await db.execute(select(FacultyPreference).where(FacultyPreference.faculty_id.in_(fac_ids)))
     preferences = prefs_result.scalars().all()
     pref_data = {
         str(p.faculty_id): {
@@ -286,7 +288,26 @@ async def swap_direct(req: SwapDirectRequest, db: AsyncSession = Depends(get_db)
 
 @router.get("/")
 async def get_timetable(db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
-    entries_result = await db.execute(select(TimetableEntry).where(TimetableEntry.institution_id == current_user.institution_id).where(TimetableEntry.deleted_at == None))
+    from app.models.user import RoleEnum
+    
+    query = select(TimetableEntry).where(TimetableEntry.institution_id == current_user.institution_id).where(TimetableEntry.deleted_at == None)
+    
+    if current_user.role == RoleEnum.FACULTY:
+        fac_result = await db.execute(select(Faculty).where(Faculty.user_id == current_user.id))
+        faculty_profile = fac_result.scalars().first()
+        if faculty_profile:
+            query = query.join(CourseAllocation, CourseAllocation.id == TimetableEntry.allocation_id).where(CourseAllocation.faculty_id == faculty_profile.id)
+        else:
+            return []
+    elif current_user.role == RoleEnum.STUDENT:
+        sec_result = await db.execute(select(Section).where(Section.user_id == current_user.id))
+        section_profile = sec_result.scalars().first()
+        if section_profile:
+            query = query.join(CourseAllocation, CourseAllocation.id == TimetableEntry.allocation_id).where(CourseAllocation.section_id == section_profile.id)
+        else:
+            return []
+
+    entries_result = await db.execute(query)
     entries = entries_result.scalars().all()
     
     result = []

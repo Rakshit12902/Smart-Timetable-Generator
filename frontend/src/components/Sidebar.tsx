@@ -42,6 +42,7 @@ export default function Sidebar() {
         { icon: Library, label: 'Semesters', path: '/semesters' },
         { icon: DoorOpen, label: 'Rooms & Labs', path: '/rooms' },
         { icon: Users, label: 'Faculty', path: '/faculty' },
+        { icon: Users, label: 'Students', path: '/students' },
         { icon: Layers, label: 'Allocations', path: '/allocations' },
         { icon: CalendarDays, label: 'Timetable', path: '/timetable' },
         { icon: ArrowLeftRight, label: 'Class Swaps', path: '/swaps' },

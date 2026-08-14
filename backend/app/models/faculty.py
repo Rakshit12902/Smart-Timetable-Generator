@@ -19,6 +19,7 @@ class Faculty(Base):
     department_id = Column(UUID(as_uuid=True), ForeignKey('departments.id'), nullable=False)
     user_id = Column(UUID(as_uuid=True), ForeignKey('users.id'), nullable=True)
     employee_code = Column(String(100), nullable=False)
+    email = Column(String(255), nullable=True)
     first_name = Column(String(100), nullable=False)
     last_name = Column(String(100), nullable=False)
     designation = Column(String(100))

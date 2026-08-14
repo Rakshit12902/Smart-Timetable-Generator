@@ -165,7 +165,7 @@ export default function SwapRequests() {
                     setTargetFacultyId('');
                     setTargetEntryId('');
                   }}
-                  className="w-full px-4 py-2 border rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                  className="w-full px-4 py-2 border border-outline-variant/20 bg-surface-container-lowest text-on-surface rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary"
                 >
                   <option value="">-- Select your class --</option>
                   {myClasses.map(c => (
@@ -184,7 +184,7 @@ export default function SwapRequests() {
                   disabled={!sourceEntryId || validTargetFacultyIds.size === 0}
                   value={targetFacultyId}
                   onChange={e => { setTargetFacultyId(e.target.value); setTargetEntryId(''); }}
-                  className="w-full px-4 py-2 border rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-surface-container-low disabled:text-gray-400"
+                  className="w-full px-4 py-2 border border-outline-variant/20 bg-surface-container-lowest text-on-surface rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-surface-container-low disabled:text-gray-400"
                 >
                   <option value="">
                     {!sourceEntryId ? '-- Select class first --' : 
@@ -209,7 +209,7 @@ export default function SwapRequests() {
                   disabled={!targetFacultyId}
                   value={targetEntryId}
                   onChange={e => setTargetEntryId(e.target.value)}
-                  className="w-full px-4 py-2 border rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-surface-container-low disabled:text-gray-400"
+                  className="w-full px-4 py-2 border border-outline-variant/20 bg-surface-container-lowest text-on-surface rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary disabled:bg-surface-container-low disabled:text-gray-400"
                 >
                   <option value="">-- Select their class --</option>
                   {targetClasses.map(c => (
