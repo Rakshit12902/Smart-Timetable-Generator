@@ -7,13 +7,15 @@ class DepartmentBase(BaseModel):
     name: str
     code: str
     hod: Optional[str] = None
+    settings: Optional[dict] = None
     institution_id: UUID
 
 class DepartmentCreate(DepartmentBase):
-    pass
+    hod_name: Optional[str] = None
 
 class DepartmentResponse(DepartmentBase):
     id: UUID
+    hod_name: Optional[str] = None
     created_at: datetime
     updated_at: datetime
 

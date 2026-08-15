@@ -16,12 +16,19 @@ router = APIRouter()
 
 @router.get("/semesters/", response_model=List[SemesterResponse])
 async def read_semesters(skip: int = 0, limit: int = 100, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
-    result = await db.execute(select(Semester).where(Semester.institution_id == current_user.institution_id).where(Semester.deleted_at == None).offset(skip).limit(limit))
+    from app.models.core import Program
+    query = select(Semester).where(Semester.institution_id == current_user.institution_id).where(Semester.deleted_at == None)
+    
+    role_val = str(getattr(current_user.role, 'value', current_user.role))
+    if role_val in ["ADMIN", "DEPT_ADMIN"] and current_user.department_id:
+        query = query.join(Program, Semester.program_id == Program.id).where(Program.department_id == current_user.department_id)
+        
+    result = await db.execute(query.offset(skip).limit(limit))
     return result.scalars().all()
 
 @router.post("/semesters/", response_model=SemesterResponse)
 async def create_semester(semester: SemesterCreate, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
-    db_semester = Semester(**semester.model_dump(), institution_id=current_user.institution_id)
+    db_semester = Semester(**semester.model_dump(exclude={'institution_id'}), institution_id=current_user.institution_id)
     db.add(db_semester)
     await db.commit()
     await db.refresh(db_semester)
@@ -44,7 +51,7 @@ async def update_semester(semester_id: UUID, semester: SemesterCreate, db: Async
     if not db_semester:
         raise HTTPException(status_code=404, detail="Semester not found")
     
-    for key, value in semester.model_dump().items():
+    for key, value in semester.model_dump(exclude={'institution_id'}).items():
         setattr(db_semester, key, value)
     
     await db.commit()
@@ -55,12 +62,19 @@ async def update_semester(semester_id: UUID, semester: SemesterCreate, db: Async
 
 @router.get("/sections/", response_model=List[SectionResponse])
 async def read_sections(skip: int = 0, limit: int = 100, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
-    result = await db.execute(select(Section).where(Section.institution_id == current_user.institution_id).where(Section.deleted_at == None).offset(skip).limit(limit))
+    from app.models.core import Program
+    query = select(Section).where(Section.institution_id == current_user.institution_id).where(Section.deleted_at == None)
+    
+    role_val = str(getattr(current_user.role, 'value', current_user.role))
+    if role_val in ["ADMIN", "DEPT_ADMIN"] and current_user.department_id:
+        query = query.join(Semester, Section.semester_id == Semester.id).join(Program, Semester.program_id == Program.id).where(Program.department_id == current_user.department_id)
+        
+    result = await db.execute(query.offset(skip).limit(limit))
     return result.scalars().all()
 
 @router.post("/sections/", response_model=SectionResponse)
 async def create_section(section: SectionCreate, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
-    db_section = Section(**section.model_dump(), institution_id=current_user.institution_id)
+    db_section = Section(**section.model_dump(exclude={'institution_id'}), institution_id=current_user.institution_id)
     db.add(db_section)
     await db.commit()
     await db.refresh(db_section)
@@ -83,7 +97,7 @@ async def update_section(section_id: UUID, section: SectionCreate, db: AsyncSess
     if not db_section:
         raise HTTPException(status_code=404, detail="Section not found")
     
-    for key, value in section.model_dump().items():
+    for key, value in section.model_dump(exclude={'institution_id'}).items():
         setattr(db_section, key, value)
     
     await db.commit()

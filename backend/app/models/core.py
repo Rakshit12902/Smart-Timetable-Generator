@@ -1,5 +1,5 @@
 import uuid
-from sqlalchemy import Column, String, Integer, Date, Boolean, ForeignKey
+from sqlalchemy import Column, String, Integer, Date, Boolean, ForeignKey, JSON
 from sqlalchemy import Uuid as UUID
 from datetime import datetime
 from sqlalchemy import DateTime
@@ -22,6 +22,7 @@ class Department(Base):
     name = Column(String(255), nullable=False)
     code = Column(String(50), nullable=False)
     hod = Column(String(255), nullable=True)
+    settings = Column(JSON, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     deleted_at = Column(DateTime, nullable=True)

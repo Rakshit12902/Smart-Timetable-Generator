@@ -7,6 +7,7 @@ import enum
 from app.database import Base
 
 class RoleEnum(str, enum.Enum):
+    SUPER_ADMIN = "SUPER_ADMIN"
     ADMIN = "ADMIN"
     DEPT_ADMIN = "DEPT_ADMIN"
     FACULTY = "FACULTY"
@@ -17,6 +18,7 @@ class User(Base):
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     institution_id = Column(UUID(as_uuid=True), ForeignKey('institutions.id'), nullable=True)
+    department_id = Column(UUID(as_uuid=True), ForeignKey('departments.id'), nullable=True)
     email = Column(String, unique=True, index=True, nullable=True)
     access_code = Column(String(50), unique=True, index=True, nullable=True)
     hashed_password = Column(String, nullable=True)

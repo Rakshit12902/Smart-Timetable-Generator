@@ -286,27 +286,24 @@ async def swap_direct(req: SwapDirectRequest, db: AsyncSession = Depends(get_db)
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
-@router.get("/")
-async def get_timetable(db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
-    from app.models.user import RoleEnum
-    
-    query = select(TimetableEntry).where(TimetableEntry.institution_id == current_user.institution_id).where(TimetableEntry.deleted_at == None)
-    
-    if current_user.role == RoleEnum.FACULTY:
-        fac_result = await db.execute(select(Faculty).where(Faculty.user_id == current_user.id))
-        faculty_profile = fac_result.scalars().first()
-        if faculty_profile:
-            query = query.join(CourseAllocation, CourseAllocation.id == TimetableEntry.allocation_id).where(CourseAllocation.faculty_id == faculty_profile.id)
-        else:
-            return []
-    elif current_user.role == RoleEnum.STUDENT:
-        sec_result = await db.execute(select(Section).where(Section.user_id == current_user.id))
-        section_profile = sec_result.scalars().first()
-        if section_profile:
-            query = query.join(CourseAllocation, CourseAllocation.id == TimetableEntry.allocation_id).where(CourseAllocation.section_id == section_profile.id)
-        else:
-            return []
+@router.get("/faculty/{faculty_id}")
+async def get_faculty_timetable(faculty_id: UUID, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
+    query = select(TimetableEntry).join(CourseAllocation, CourseAllocation.id == TimetableEntry.allocation_id)\
+        .where(TimetableEntry.institution_id == current_user.institution_id, TimetableEntry.deleted_at == None, CourseAllocation.faculty_id == faculty_id)
+    return await _format_timetable(query, db, current_user)
 
+@router.get("/section/{section_id}")
+async def get_section_timetable(section_id: UUID, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
+    query = select(TimetableEntry).join(CourseAllocation, CourseAllocation.id == TimetableEntry.allocation_id)\
+        .where(TimetableEntry.institution_id == current_user.institution_id, TimetableEntry.deleted_at == None, CourseAllocation.section_id == section_id)
+    return await _format_timetable(query, db, current_user)
+
+@router.get("/room/{room_id}")
+async def get_room_timetable(room_id: UUID, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
+    query = select(TimetableEntry).where(TimetableEntry.institution_id == current_user.institution_id, TimetableEntry.deleted_at == None, TimetableEntry.room_id == room_id)
+    return await _format_timetable(query, db, current_user)
+
+async def _format_timetable(query, db, current_user):
     entries_result = await db.execute(query)
     entries = entries_result.scalars().all()
     
@@ -342,5 +339,27 @@ async def get_timetable(db: AsyncSession = Depends(get_db), current_user: User =
             "semester_id": str(entry.semester_id) if entry.semester_id else None,
             "room_id": str(room.id) if room else None
         })
-        
     return result
+
+@router.get("/")
+async def get_timetable(db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
+    from app.models.user import RoleEnum
+    
+    query = select(TimetableEntry).where(TimetableEntry.institution_id == current_user.institution_id).where(TimetableEntry.deleted_at == None)
+    
+    if current_user.role == RoleEnum.FACULTY:
+        fac_result = await db.execute(select(Faculty).where(Faculty.user_id == current_user.id))
+        faculty_profile = fac_result.scalars().first()
+        if faculty_profile:
+            query = query.join(CourseAllocation, CourseAllocation.id == TimetableEntry.allocation_id).where(CourseAllocation.faculty_id == faculty_profile.id)
+        else:
+            return []
+    elif current_user.role == RoleEnum.STUDENT:
+        sec_result = await db.execute(select(Section).where(Section.user_id == current_user.id))
+        section_profile = sec_result.scalars().first()
+        if section_profile:
+            query = query.join(CourseAllocation, CourseAllocation.id == TimetableEntry.allocation_id).where(CourseAllocation.section_id == section_profile.id)
+        else:
+            return []
+
+    return await _format_timetable(query, db, current_user)

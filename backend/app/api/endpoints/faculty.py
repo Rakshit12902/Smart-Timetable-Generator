@@ -15,7 +15,12 @@ router = APIRouter()
 
 @router.get("/", response_model=List[FacultyResponse])
 async def read_faculty(skip: int = 0, limit: int = 100, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
-    result = await db.execute(select(Faculty).where(Faculty.institution_id == current_user.institution_id).where(Faculty.deleted_at == None).offset(skip).limit(limit))
+    query = select(Faculty).where(Faculty.institution_id == current_user.institution_id).where(Faculty.deleted_at == None)
+    role_val = str(getattr(current_user.role, 'value', current_user.role))
+    if role_val in ["ADMIN", "DEPT_ADMIN"] and current_user.department_id:
+        query = query.where(Faculty.department_id == current_user.department_id)
+        
+    result = await db.execute(query.offset(skip).limit(limit))
     faculties = result.scalars().all()
     
     # Manually fetch subjects for each faculty for simplicity in this MVP
@@ -42,7 +47,8 @@ async def create_faculty(faculty: FacultyCreate, db: AsyncSession = Depends(get_
             first_name=db_faculty.first_name,
             last_name=db_faculty.last_name,
             role=RoleEnum.FACULTY,
-            institution_id=current_user.institution_id
+            institution_id=current_user.institution_id,
+            department_id=db_faculty.department_id
         )
         db.add(new_user)
         await db.commit()
@@ -105,7 +111,8 @@ async def update_faculty(faculty_id: UUID, faculty: FacultyCreate, db: AsyncSess
             first_name=db_faculty.first_name,
             last_name=db_faculty.last_name,
             role=RoleEnum.FACULTY,
-            institution_id=current_user.institution_id
+            institution_id=current_user.institution_id,
+            department_id=db_faculty.department_id
         )
         db.add(new_user)
         await db.flush()

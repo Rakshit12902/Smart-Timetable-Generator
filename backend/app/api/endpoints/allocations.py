@@ -14,7 +14,14 @@ router = APIRouter()
 
 @router.get("/", response_model=List[CourseAllocationResponse])
 async def read_course_allocations(skip: int = 0, limit: int = 100, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
-    result = await db.execute(select(CourseAllocation).where(CourseAllocation.institution_id == current_user.institution_id).where(CourseAllocation.deleted_at == None).offset(skip).limit(limit))
+    from app.models.core import Semester, Program
+    query = select(CourseAllocation).where(CourseAllocation.institution_id == current_user.institution_id).where(CourseAllocation.deleted_at == None)
+    
+    role_val = str(getattr(current_user.role, 'value', current_user.role))
+    if role_val in ["ADMIN", "DEPT_ADMIN"] and current_user.department_id:
+        query = query.join(Semester, CourseAllocation.semester_id == Semester.id).join(Program, Semester.program_id == Program.id).where(Program.department_id == current_user.department_id)
+        
+    result = await db.execute(query.offset(skip).limit(limit))
     return result.scalars().all()
 
 @router.post("/", response_model=CourseAllocationResponse)

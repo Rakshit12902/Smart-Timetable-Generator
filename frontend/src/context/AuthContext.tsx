@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useEffect, useState, type ReactNode, useCallback, useMemo } from 'react';
 import { fetchApi } from '../api';
 
 interface User {
@@ -41,8 +41,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (user) {
-      // Sync with Zustand authStore, capitalizing role (e.g. "FACULTY" -> "Faculty")
-      const formattedRole = user.role.charAt(0).toUpperCase() + user.role.slice(1).toLowerCase();
+      let formattedRole = user.role.charAt(0).toUpperCase() + user.role.slice(1).toLowerCase();
+      if (user.role === 'SUPER_ADMIN') {
+        formattedRole = 'SuperAdmin';
+      } else if (user.role === 'DEPT_ADMIN' || user.role === 'ADMIN') {
+        formattedRole = 'Admin';
+      }
+      
       useAuthStore.getState().setAuth(
         formattedRole as any, 
         user.context_id || user.institution_id || user.id, 

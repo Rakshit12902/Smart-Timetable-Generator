@@ -1,5 +1,6 @@
 import { Search, Plus, Edit2, Trash2, DoorOpen, MonitorPlay, Users, Building2, Monitor, Mic, BookOpen, ArrowRight, CheckCircle2, FlaskConical } from 'lucide-react';
 import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import Modal from '../components/Modal';
 import SearchableSelect from '../components/SearchableSelect';
 import { fetchApi, DEFAULT_INSTITUTION_ID, DEFAULT_BUILDING_ID } from '../api';
@@ -319,6 +320,14 @@ export default function Rooms() {
                               )}
                             </div>
                           </div>
+
+                          <Link 
+                            to={`/rooms/${room.id}/availability`}
+                            className="w-full flex items-center justify-between px-4 py-3 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary group/btn transition-colors border border-primary/20 mt-4"
+                          >
+                            <span className="text-[11px] font-bold uppercase tracking-wider">Availability Matrix</span>
+                            <ArrowRight className="w-3.5 h-3.5 group-hover/btn:translate-x-1 transition-transform" />
+                          </Link>
                         </div>
                       </div>
                     )

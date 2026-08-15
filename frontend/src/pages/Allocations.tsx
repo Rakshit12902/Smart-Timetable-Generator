@@ -20,6 +20,7 @@ export default function Allocations() {
   const [newProgId, setNewProgId] = useState('');
   const [newSecId, setNewSecId] = useState('');
   const [newSemId, setNewSemId] = useState('');
+  const [newBatch, setNewBatch] = useState('');
   
   const [loading, setLoading] = useState(true);
 
@@ -67,7 +68,8 @@ export default function Allocations() {
           faculty_id: newFacId,
           subject_id: newSubId,
           section_id: newSecId,
-          semester_id: newSemId
+          semester_id: newSemId,
+          batch: newBatch || null
         })
       });
       setIsModalOpen(false);
@@ -284,6 +286,7 @@ export default function Allocations() {
                                 </div>
                                 <div className="flex flex-col">
                                   <span className="text-[11px] font-bold text-on-surface">{getSectionName(alloc.section_id)}</span>
+                                  {alloc.batch && <span className="text-[10px] text-on-surface-variant font-medium">{alloc.batch}</span>}
                                 </div>
                               </div>
                             </div>
@@ -357,6 +360,19 @@ export default function Allocations() {
                 placeholder={newSemId ? "Select Section" : "Select Semester First"}
               />
             </div>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-on-surface mb-1">Batch (Optional for Labs)</label>
+            <select 
+              value={newBatch}
+              onChange={(e) => setNewBatch(e.target.value)}
+              className="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant/50 rounded-xl focus:border-primary focus:ring-1 focus:ring-primary outline-none"
+            >
+              <option value="">All Batches (Theory/Entire Section)</option>
+              <option value="Batch 1">Batch 1</option>
+              <option value="Batch 2">Batch 2</option>
+              <option value="Batch 3">Batch 3</option>
+            </select>
           </div>
           <button type="submit" className="w-full mt-4 bg-primary text-on-primary py-2 rounded-xl">Create Allocation</button>
         </form>

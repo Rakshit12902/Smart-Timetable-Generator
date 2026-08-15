@@ -28,8 +28,61 @@ export async function fetchApi(endpoint: string, options: RequestInit = {}) {
     } catch (e) {
       // Ignore JSON parse errors
     }
+
     throw new Error(`API call failed: ${errorDetail}`);
   }
   
   return response.json();
+}
+
+export async function getSuperAdminStats() {
+  return fetchApi('/analytics/superadmin/stats');
+}
+
+export async function getSuperAdminRecentActivity() {
+  return fetchApi('/analytics/superadmin/recent-activity');
+}
+
+export async function getAuditLogs() {
+  return fetchApi('/analytics/audit-logs');
+}
+
+export async function getAdminStats() {
+  return fetchApi('/analytics/admin/stats');
+}
+
+export async function getAdminRecentActivity() {
+  return fetchApi('/analytics/admin/recent-activity');
+}
+
+export async function getDepartments() {
+  return fetchApi('/departments/');
+}
+
+export async function getDepartment(id: string) {
+  return fetchApi(`/departments/${id}`);
+}
+
+export async function createDepartment(data: any) {
+  return fetchApi('/departments/', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+}
+
+export async function updateDepartment(id: string, data: any) {
+  return fetchApi(`/departments/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(data),
+  });
+}
+
+export async function deleteDepartment(id: string) {
+  return fetchApi(`/departments/${id}`, {
+    method: 'DELETE',
+  });
+}
+
+export async function getDepartmentStats(id: string) {
+  return fetchApi(`/departments/${id}/stats`);
 }

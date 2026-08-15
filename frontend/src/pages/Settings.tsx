@@ -1,9 +1,14 @@
 import { useState, useEffect } from 'react';
 import { Shield, Sliders, Cpu, Save, BookOpen, Clock, Users, BookMarked } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
+import SuperAdminSettings from './SuperAdminSettings';
 
 export default function Settings() {
-  const { role, contextName } = useAuthStore();
+  const { role, contextName, user } = useAuthStore();
+  
+  if (role === 'SuperAdmin') {
+    return <SuperAdminSettings />;
+  }
   
   // Persisted state using localStorage
   const [solverTime, setSolverTime] = useState(() => parseInt(localStorage.getItem('solverTime') || '120'));
@@ -41,10 +46,8 @@ export default function Settings() {
   }, [solverTime, notifications, smsAlerts, themePref]);
 
   // Derived user details
-  const userName = contextName || (role === 'Admin' ? 'Administrator' : 'User');
-  const email = role === 'Admin' 
-    ? 'admin@college.edu' 
-    : `${userName.toLowerCase().replace(' ', '.')}@college.edu`;
+  const userName = user ? `${user.firstName} ${user.lastName}` : (contextName || 'Administrator');
+  const email = user?.email || 'admin@college.edu';
 
   // Dynamic stats based on role
   const renderStats = () => {

@@ -111,6 +111,14 @@ async def login(
         if fac:
             context_id = str(fac.id)
             context_name = f"{fac.first_name} {fac.last_name}"
+    elif user.role in [RoleEnum.ADMIN, RoleEnum.DEPT_ADMIN]:
+        if user.department_id:
+            from app.models.core import Department
+            dept_result = await db.execute(select(Department).where(Department.id == user.department_id))
+            dept = dept_result.scalars().first()
+            if dept:
+                context_id = str(dept.id)
+                context_name = dept.name
 
     access_token = create_access_token(
         data={"sub": str(user.id), "role": user.role, "institution_id": str(user.institution_id)}
@@ -360,3 +368,33 @@ async def provider_callback(provider: str, request: Request, db: AsyncSession = 
     user_json = urllib.parse.quote(f'{{"id":"{user.id}","email":"{user.email}","role":"{user.role}","first_name":"{user.first_name}","last_name":"{user.last_name}","institution_id":"{user.institution_id}"}}')
     
     return RedirectResponse(f"http://localhost:5173/auth/callback?token={access_token}&user={user_json}")
+
+class ProfileUpdateRequest(BaseModel):
+    first_name: str
+    last_name: str
+    email: str
+
+class PasswordUpdateRequest(BaseModel):
+    current_password: str
+    new_password: str
+
+from app.api.deps import get_current_active_user
+
+@router.put("/me/profile")
+async def update_profile(req: ProfileUpdateRequest, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
+    current_user.first_name = req.first_name
+    current_user.last_name = req.last_name
+    current_user.email = req.email
+    await db.commit()
+    return {"message": "Profile updated successfully"}
+
+@router.put("/me/password")
+async def update_password(req: PasswordUpdateRequest, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
+    if not current_user.hashed_password:
+        raise HTTPException(status_code=400, detail="No password set currently. Use password setup.")
+    if not verify_password(req.current_password, current_user.hashed_password):
+        raise HTTPException(status_code=400, detail="Incorrect current password")
+    
+    current_user.hashed_password = get_password_hash(req.new_password)
+    await db.commit()
+    return {"message": "Password updated successfully"}

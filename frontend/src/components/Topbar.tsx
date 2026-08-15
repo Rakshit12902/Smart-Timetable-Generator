@@ -5,8 +5,9 @@ import { fetchApi } from '../api';
 
 export default function Topbar() {
   const [showNotifications, setShowNotifications] = useState(false);
+  const [showProfile, setShowProfile] = useState(false);
   const [notifications, setNotifications] = useState<any[]>([]);
-  const { role, contextId } = useAuthStore();
+  const { role, contextId, contextName, logout } = useAuthStore();
   const dropdownRef = useRef<HTMLDivElement>(null);
   const notificationsEnabled = localStorage.getItem('notifications') !== 'false';
 
@@ -33,6 +34,7 @@ export default function Topbar() {
     const handleClickOutside = (event: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setShowNotifications(false);
+        setShowProfile(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -59,7 +61,7 @@ export default function Topbar() {
       <div className="flex items-center gap-3 relative" ref={dropdownRef}>
         {notificationsEnabled && (
           <button 
-            onClick={() => setShowNotifications(!showNotifications)}
+            onClick={() => { setShowNotifications(!showNotifications); setShowProfile(false); }}
             className="p-2 text-on-surface-variant hover:bg-surface-container rounded-full relative transition-colors"
           >
             <Bell className="w-5 h-5" />
@@ -98,6 +100,36 @@ export default function Topbar() {
                   </div>
                 ))
               )}
+            </div>
+          </div>
+        )}
+
+        {/* Profile Dropdown Toggle */}
+        <button 
+          onClick={() => { setShowProfile(!showProfile); setShowNotifications(false); }}
+          className="flex items-center gap-2 p-1.5 pl-3 rounded-full hover:bg-surface-container transition-colors ml-2 border border-outline-variant/20"
+        >
+          <div className="flex flex-col items-end">
+            <span className="text-sm font-bold text-on-surface leading-tight">{contextName || "User"}</span>
+            <span className="text-[10px] font-medium text-primary uppercase tracking-wider">{role}</span>
+          </div>
+          <div className="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center font-bold text-sm">
+            {(contextName || "U")[0].toUpperCase()}
+          </div>
+        </button>
+
+        {/* Profile Dropdown Menu */}
+        {showProfile && (
+          <div className="absolute top-14 right-0 w-48 bg-surface-container-lowest border border-outline-variant/30 rounded-2xl shadow-lg z-50 overflow-hidden">
+            <div className="p-2">
+              <button 
+                onClick={() => {
+                  logout();
+                }}
+                className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-error hover:bg-error/10 rounded-xl transition-colors"
+              >
+                Log out
+              </button>
             </div>
           </div>
         )}

@@ -28,8 +28,9 @@ class SubjectBase(BaseModel):
     semester: int = 1
     type: str = "Theory"
     credits: int
-    weekly_theory_hours: int = 0
-    weekly_lab_hours: int = 0
+    lecture_hours: int = 0
+    tutorial_hours: int = 0
+    practical_hours: int = 0
     institution_id: UUID
     department_id: UUID
 

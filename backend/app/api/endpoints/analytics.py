@@ -103,3 +103,190 @@ async def get_analytics(db: AsyncSession = Depends(get_db), current_user: User =
         "room_occupancy": room_occupancy,
         "faculty_workload": faculty_workload
     }
+
+from app.models.core import Department
+from datetime import datetime, timedelta
+
+@router.get("/superadmin/stats")
+async def get_superadmin_stats(db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
+    role_val = getattr(current_user.role, 'value', current_user.role)
+    role_str = str(current_user.role)
+    role_type = str(type(current_user.role))
+    print(f"DEBUG: get_superadmin_stats hit. User={current_user.email}, role={current_user.role}, role_val={role_val}, role_str={role_str}, type={role_type}")
+    
+    if str(role_val) != "SUPER_ADMIN":
+        from fastapi import HTTPException
+        raise HTTPException(status_code=403, detail=f"Not authorized. Role was {role_val} type {role_type}")
+        
+    total_depts_query = await db.execute(select(func.count(Department.id)).where(Department.institution_id == current_user.institution_id).where(Department.deleted_at == None))
+    total_departments = total_depts_query.scalar() or 0
+    
+    # Active departments are those that have an HOD assigned
+    active_depts_query = await db.execute(select(func.count(Department.id)).where(Department.institution_id == current_user.institution_id).where(Department.hod != None).where(Department.hod != '').where(Department.deleted_at == None))
+    active = active_depts_query.scalar() or 0
+    
+    # Setup Pending are departments without an HOD assigned
+    setup_pending = total_departments - active
+    
+    # Since we removed the concept of 'Inactive' departments from the DB, we'll set it to 0.
+    inactive = 0
+    
+    dept_admins_query = await db.execute(select(func.count(User.id)).where(User.institution_id == current_user.institution_id).where(User.role.in_(["DEPT_ADMIN", "ADMIN"])).where(User.deleted_at == None))
+    department_admins = dept_admins_query.scalar() or 0
+    
+    return {
+        "totalDepartments": total_departments,
+        "active": active,
+        "inactive": inactive,
+        "departmentAdmins": department_admins,
+        "setupPending": setup_pending
+    }
+
+@router.get("/superadmin/recent-activity")
+async def get_superadmin_recent_activity(db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
+    role_val = getattr(current_user.role, 'value', current_user.role)
+    if str(role_val) != "SUPER_ADMIN":
+        from fastapi import HTTPException
+        raise HTTPException(status_code=403, detail=f"Not authorized. Role was {role_val}")
+        
+    # We will simulate recent activity based on recently updated departments for now
+    depts_query = await db.execute(select(Department).where(Department.institution_id == current_user.institution_id).order_by(Department.updated_at.desc()).limit(5))
+    depts = depts_query.scalars().all()
+    
+    activity = []
+    for idx, d in enumerate(depts):
+        time_diff = datetime.utcnow() - (d.updated_at or d.created_at or datetime.utcnow())
+        
+        # Format time ago
+        if time_diff.total_seconds() < 3600:
+            time_str = f"{int(time_diff.total_seconds() / 60)} mins ago"
+        elif time_diff.total_seconds() < 86400:
+            time_str = f"{int(time_diff.total_seconds() / 3600)} hours ago"
+        else:
+            time_str = f"{int(time_diff.total_seconds() / 86400)} days ago"
+            
+        activity.append({
+            "id": str(d.id),
+            "dept": d.code,
+            "action": "Updated" if d.updated_at and d.updated_at != d.created_at else "Created",
+            "time": time_str,
+            "type": "update" if d.updated_at and d.updated_at != d.created_at else "create"
+        })
+        
+    return activity
+
+from app.models.audit import AuditLog
+
+@router.get("/audit-logs")
+async def get_audit_logs(db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
+    role_val = getattr(current_user.role, 'value', current_user.role)
+    if str(role_val) != "SUPER_ADMIN":
+        from fastapi import HTTPException
+        raise HTTPException(status_code=403, detail="Not authorized")
+        
+    logs_query = await db.execute(select(AuditLog).order_by(AuditLog.created_at.desc()).limit(100))
+    logs = logs_query.scalars().all()
+    
+    response = []
+    for log in logs:
+        time_str = log.created_at.strftime("%d %b %Y, %I:%M %p")
+        response.append({
+            "id": log.id,
+            "user": log.user_name,
+            "role": log.user_role,
+            "dept": log.department_name or "System",
+            "action": log.action,
+            "target": log.target_entity,
+            "time": time_str
+        })
+    return response
+
+@router.get("/admin/stats")
+async def get_admin_stats(db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
+    role_val = getattr(current_user.role, 'value', current_user.role)
+    if str(role_val) not in ["ADMIN", "DEPT_ADMIN"]:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=403, detail="Not authorized")
+    
+    if not current_user.department_id:
+        return {"faculty": 0, "subjects": 0, "sections": 0, "rooms": 0, "labs": 0, "activeTimetables": 0, "draftTimetables": 0, "hardConflicts": 0, "softConflicts": 0}
+
+    from app.models.faculty import Faculty
+    from app.models.infrastructure import Subject, Room
+    from app.models.core import Semester, Program, Section
+    from sqlalchemy import func
+    
+    fac_count = await db.execute(select(func.count(Faculty.id)).where(Faculty.department_id == current_user.department_id, Faculty.deleted_at == None))
+    sub_count = await db.execute(select(func.count(Subject.id)).where(Subject.department_id == current_user.department_id, Subject.deleted_at == None))
+    
+    # Sections belong to Semesters which belong to Programs which belong to Departments
+    sec_query = await db.execute(
+        select(func.count(Section.id))
+        .join(Semester, Section.semester_id == Semester.id)
+        .join(Program, Semester.program_id == Program.id)
+        .where(Program.department_id == current_user.department_id)
+        .where(Section.deleted_at == None)
+    )
+    sec_count = sec_query.scalar() or 0
+    
+    room_count = await db.execute(select(func.count(Room.id)).where(Room.institution_id == current_user.institution_id, Room.deleted_at == None))
+    
+    return {
+        "faculty": fac_count.scalar() or 0,
+        "subjects": sub_count.scalar() or 0,
+        "sections": sec_count,
+        "rooms": room_count.scalar() or 0,
+        "labs": 0,
+        "activeTimetables": 0,
+        "draftTimetables": 0,
+        "hardConflicts": 0,
+        "softConflicts": 0
+    }
+
+@router.get("/admin/recent-activity")
+async def get_admin_recent_activity(db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
+    role_val = getattr(current_user.role, 'value', current_user.role)
+    if str(role_val) not in ["ADMIN", "DEPT_ADMIN"]:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=403, detail="Not authorized")
+        
+    if not current_user.department_id:
+        return []
+
+    # Get recent audit logs for this department
+    from app.models.audit import AuditLog
+    from app.models.core import Department
+    from datetime import datetime
+    
+    # Get department name
+    dept_query = await db.execute(select(Department).where(Department.id == current_user.department_id))
+    dept = dept_query.scalars().first()
+    dept_name = dept.name if dept else None
+
+    # Try to filter by department name if it's stored in audit log
+    if dept_name:
+        logs_query = await db.execute(select(AuditLog).where(AuditLog.department_name == dept_name).order_by(AuditLog.created_at.desc()).limit(5))
+    else:
+        logs_query = await db.execute(select(AuditLog).where(AuditLog.user_id == current_user.id).order_by(AuditLog.created_at.desc()).limit(5))
+        
+    logs = logs_query.scalars().all()
+    
+    activity = []
+    for log in logs:
+        time_diff = datetime.utcnow() - log.created_at
+        if time_diff.total_seconds() < 3600:
+            time_str = f"{int(time_diff.total_seconds() / 60)} mins ago"
+        elif time_diff.total_seconds() < 86400:
+            time_str = f"{int(time_diff.total_seconds() / 3600)} hours ago"
+        else:
+            time_str = f"{int(time_diff.total_seconds() / 86400)} days ago"
+            
+        activity.append({
+            "id": log.id,
+            "dept": log.department_name or "Department",
+            "action": log.action,
+            "time": time_str,
+            "type": "create" if "Created" in log.action else ("delete" if "Deleted" in log.action else "update")
+        })
+        
+    return activity

@@ -14,12 +14,17 @@ router = APIRouter()
 
 @router.get("/", response_model=List[SubjectResponse])
 async def read_subjects(skip: int = 0, limit: int = 100, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
-    result = await db.execute(select(Subject).where(Subject.institution_id == current_user.institution_id).where(Subject.deleted_at == None).offset(skip).limit(limit))
+    query = select(Subject).where(Subject.institution_id == current_user.institution_id).where(Subject.deleted_at == None)
+    role_val = str(getattr(current_user.role, 'value', current_user.role))
+    if role_val in ["ADMIN", "DEPT_ADMIN"] and current_user.department_id:
+        query = query.where(Subject.department_id == current_user.department_id)
+        
+    result = await db.execute(query.offset(skip).limit(limit))
     return result.scalars().all()
 
 @router.post("/", response_model=SubjectResponse)
 async def create_subject(subject: SubjectCreate, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
-    db_subject = Subject(**subject.model_dump(), institution_id=current_user.institution_id)
+    db_subject = Subject(**subject.model_dump(exclude={'institution_id'}), institution_id=current_user.institution_id)
     db.add(db_subject)
     await db.commit()
     await db.refresh(db_subject)
@@ -42,7 +47,7 @@ async def update_subject(subject_id: UUID, subject: SubjectCreate, db: AsyncSess
     if not db_subject:
         raise HTTPException(status_code=404, detail="Subject not found")
     
-    for key, value in subject.model_dump().items():
+    for key, value in subject.model_dump(exclude={'institution_id'}).items():
         setattr(db_subject, key, value)
     
     await db.commit()

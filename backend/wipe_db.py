@@ -23,6 +23,9 @@ async def wipe_db():
         await db.execute(delete(Semester))
         await db.execute(delete(Program))
         await db.execute(delete(Department))
+        
+        from app.models.user import User
+        await db.execute(delete(User).where(User.role != 'SUPER_ADMIN'))
 
         await db.commit()
         print("Database wiped successfully. Ready for new dataset.")

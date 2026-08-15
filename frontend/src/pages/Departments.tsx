@@ -2,8 +2,16 @@ import { Building2, Search, Plus, MoreVertical, Edit2, Trash2, ArrowRight, BookO
 import { useState, useEffect } from 'react';
 import Modal from '../components/Modal';
 import { fetchApi, DEFAULT_INSTITUTION_ID } from '../api';
+import { useAuthStore } from '../store/authStore';
+import DepartmentManagement from './DepartmentManagement';
 
 export default function Departments() {
+  const { role } = useAuthStore();
+  
+  if (role === 'SuperAdmin') {
+    return <DepartmentManagement />;
+  }
+
   const [departments, setDepartments] = useState<any[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');

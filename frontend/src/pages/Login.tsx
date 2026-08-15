@@ -1,12 +1,12 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { LogIn, GraduationCap, ShieldCheck, Users, ArrowRight, Sparkles, ChevronLeft, AlertCircle } from 'lucide-react';
+import { LogIn, GraduationCap, ShieldCheck, Users, ArrowRight, Sparkles, ChevronLeft, AlertCircle, Crown } from 'lucide-react';
 import { fetchApi } from '../api';
 import { useAuth } from '../context/AuthContext';
 
 export default function Login() {
   const [step, setStep] = useState<'select' | 'form'>('select');
-  const [role, setRole] = useState<'Admin' | 'Faculty' | 'Student'>('Admin');
+  const [role, setRole] = useState<'SuperAdmin' | 'Admin' | 'Faculty' | 'Student'>('SuperAdmin');
   
   const [facultyList, setFacultyList] = useState<any[]>([]);
   const [sectionsList, setSectionsList] = useState<any[]>([]);
@@ -54,8 +54,25 @@ export default function Login() {
     loadMockData();
   }, []);
 
-  const handlePortalSelect = (selectedRole: 'Admin' | 'Faculty' | 'Student') => {
+  const handlePortalSelect = (selectedRole: 'SuperAdmin' | 'Admin' | 'Faculty' | 'Student') => {
     setRole(selectedRole);
+    setError('');
+    
+    // Auto-fill credentials for demo purposes
+    if (selectedRole === 'SuperAdmin') {
+      setEmail('rakshitkatiyar808@gmail.com');
+      setPassword('rakshit');
+    } else if (selectedRole === 'Admin') {
+      setEmail('');
+      setPassword('password123');
+    } else if (selectedRole === 'Faculty') {
+      setEmail('aashikasharma919@gmail.com');
+      setPassword('password123');
+    } else if (selectedRole === 'Student') {
+      setEmail('CSE-A');
+      setPassword('password123');
+    }
+    
     setStep('form');
   };
 
@@ -83,13 +100,26 @@ export default function Login() {
             navigate(`/setup-password?identifier=${encodeURIComponent(email)}&msg=auto_sent`);
             return;
         }
-        throw new Error(errorData.detail || 'Login failed');
+        
+        let errorMsg = 'Login failed';
+        if (Array.isArray(errorData.detail)) {
+          errorMsg = errorData.detail.map((err: any) => err.msg).join(', ');
+        } else if (errorData.detail) {
+          errorMsg = errorData.detail;
+        }
+        throw new Error(errorMsg);
       }
 
       const data = await response.json();
       const userWithContext = { ...data.user, context_id: data.context_id, context_name: data.context_name };
       login(data.access_token, userWithContext);
-      navigate(data.user.role === 'ADMIN' ? '/dashboard' : '/timetable');
+      
+      const userRole = (data.user.role || '').toUpperCase();
+      if (userRole === 'STUDENT' || userRole === 'FACULTY') {
+        navigate('/timetable');
+      } else {
+        navigate('/dashboard'); // Both SUPER_ADMIN and DEPT_ADMIN go to dashboard
+      }
     } catch (err: any) {
       setError(err.message || 'An error occurred during login');
     } finally {
@@ -139,7 +169,28 @@ export default function Login() {
             </div>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 w-full">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 w-full">
+            {/* Super Admin Card */}
+            <div 
+              onClick={() => handlePortalSelect('SuperAdmin')}
+              className="flex flex-col bg-gradient-to-br from-amber-800/80 to-amber-950/80 border border-amber-500/30 rounded-[2rem] p-8 sm:p-10 cursor-pointer transition-all duration-500 hover:-translate-y-2 hover:shadow-[0_20px_40px_rgba(245,158,11,0.2)] group relative overflow-hidden min-h-[360px]"
+            >
+              <div className="absolute inset-0 bg-gradient-to-br from-amber-400/0 to-amber-400/10 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"></div>
+              
+              <div className="w-14 h-14 rounded-2xl bg-amber-500/20 flex items-center justify-center mb-8 border border-amber-400/20">
+                <Crown className="w-7 h-7 text-amber-200" />
+              </div>
+              
+              <h2 className="text-3xl font-bold text-white mb-3 tracking-tight">Super Admin</h2>
+              <p className="text-amber-100/80 text-sm leading-relaxed mb-12">
+                Institutional authority. Manage all departments, cross-college solvers, and high-level policies.
+              </p>
+              
+              <div className="mt-auto border-t border-amber-400/20 pt-6 flex items-center justify-between">
+                <span className="text-[11px] font-extrabold tracking-widest uppercase text-amber-200">Access Portal</span>
+                <ArrowRight className="w-5 h-5 text-amber-200 group-hover:translate-x-1 transition-transform" />
+              </div>
+            </div>
             {/* Admin Card */}
             <div 
               onClick={() => handlePortalSelect('Admin')}
@@ -213,6 +264,14 @@ export default function Login() {
 
   // --- FORM STEP ---
   const formStyles = {
+    SuperAdmin: {
+      bg: 'bg-amber-950/40',
+      border: 'border-amber-500/30',
+      ring: 'focus:ring-amber-500/50 focus:border-amber-500/50',
+      button: 'bg-amber-600 hover:bg-amber-500 text-white shadow-amber-900/50',
+      text: 'text-amber-400',
+      glow: 'bg-amber-500/20'
+    },
     Admin: {
       bg: 'bg-emerald-950/40',
       border: 'border-emerald-500/30',
@@ -277,7 +336,7 @@ export default function Login() {
               </div>
             )}
             
-            {role === 'Admin' && (
+            {(role === 'Admin' || role === 'SuperAdmin') && (
               <>
                 <div>
                   <label htmlFor="email" className={`block text-[11px] font-extrabold ${theme.text} uppercase tracking-widest mb-1.5 ml-1`}>Email address</label>

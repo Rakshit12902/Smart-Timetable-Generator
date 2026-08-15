@@ -1,5 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { fetchApi } from '../api';
+import { useAuthStore } from '../store/authStore';
+import SuperAdminDashboard from './SuperAdminDashboard';
+import DepartmentAdminDashboard from './DepartmentAdminDashboard';
+import FacultyDashboard from './faculty/FacultyDashboard';
+import StudentToday from './student/StudentToday';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend, Sector
@@ -7,6 +12,27 @@ import {
 import { LayoutDashboard, Users, DoorOpen, CalendarCheck, RefreshCw, AlertCircle } from 'lucide-react';
 
 export default function Dashboard() {
+  const { role } = useAuthStore();
+  if (role === 'SuperAdmin') {
+    return <SuperAdminDashboard />;
+  }
+
+  if (role === 'Admin') {
+    return <DepartmentAdminDashboard />;
+  }
+  
+  if (role === 'Faculty') {
+    return <FacultyDashboard />;
+  }
+  
+  if (role === 'Student') {
+    return <StudentToday />;
+  }
+
+  return <FallbackDashboard />;
+}
+
+function FallbackDashboard() {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -184,7 +210,7 @@ export default function Dashboard() {
                   <RechartsTooltip 
                     cursor={{ fill: '#334155', opacity: 0.2 }}
                     contentStyle={{ borderRadius: '12px', border: '1px solid #1e293b', backgroundColor: '#0f172a', boxShadow: '0 8px 16px -4px rgb(0 0 0 / 0.5)', padding: '12px' }}
-                    formatter={(value: number) => [`${Number(value).toFixed(1)}%`, 'Occupancy']}
+                    formatter={(value: any) => [`${Number(value).toFixed(1)}%`, 'Occupancy']}
                     labelStyle={{ color: '#f1f5f9', fontWeight: 600, marginBottom: '4px' }}
                     itemStyle={{ color: '#3b82f6' }}
                   />
@@ -224,8 +250,6 @@ export default function Dashboard() {
             <ResponsiveContainer width="100%" height="100%">
               <PieChart margin={{ top: 0, right: 0, left: 0, bottom: 20 }}>
                 <Pie
-                  activeIndex={activeIndex}
-                  activeShape={renderActiveShape}
                   data={data.faculty_workload}
                   cx="50%"
                   cy="50%"
@@ -242,7 +266,7 @@ export default function Dashboard() {
                 </Pie>
                 <RechartsTooltip 
                   contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)' }}
-                  formatter={(value: number) => [`${value} Hours`, 'Workload']}
+                  formatter={(value: any) => [`${value} Hours`, 'Workload']}
                 />
                 <Legend 
                   layout="horizontal" 

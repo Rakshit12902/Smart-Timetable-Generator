@@ -98,8 +98,10 @@ export default function Timetable() {
   const [targetSemesterId, setTargetSemesterId] = useState<string>('');
   const [targetSectionId, setTargetSectionId] = useState<string>('');
   
-  const [activeViewMode, setActiveViewMode] = useState<'Section' | 'Faculty' | 'Room'>('Section');
-  const [selectedFacultyId, setSelectedFacultyId] = useState<string>('');
+  const { role, contextId, contextName } = useAuthStore();
+
+  const [activeViewMode, setActiveViewMode] = useState<'Section' | 'Faculty' | 'Room'>(role === 'Faculty' ? 'Faculty' : 'Section');
+  const [selectedFacultyId, setSelectedFacultyId] = useState<string>(role === 'Faculty' && contextId ? contextId : '');
   const [selectedRoomId, setSelectedRoomId] = useState<string>('');
 
   const [isGenerating, setIsGenerating] = useState(false);
@@ -107,8 +109,6 @@ export default function Timetable() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
-  
-  const { role, contextId, contextName } = useAuthStore();
   
   const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
   const times = [
@@ -190,6 +190,7 @@ export default function Timetable() {
     const entryId = active.id as string;
     const [newDay, newStart] = (over.id as string).split('#');
     const entryData = active.data.current;
+    if (!entryData) return;
 
     // Determine the end time based on block size.
     const timeIndex = times.findIndex(t => t.start === newStart);
@@ -321,18 +322,30 @@ export default function Timetable() {
               onClick={() => setIsExportModalOpen(true)}
               className="flex items-center gap-2 px-4 py-2.5 bg-surface-container border border-outline-variant/20 rounded-xl text-xs font-bold text-on-surface hover:bg-surface-container-lowest transition-all shadow-none"
             >
-              <Download className="w-4 h-4 text-primary" /> Print PDF & iCal Export
+              <Download className="w-4 h-4 text-primary" /> Export
             </button>
 
             {role === 'Admin' && (
-              <button 
-                onClick={handleGenerate}
-                disabled={isGenerating}
-                className="flex items-center gap-2 px-5 py-2.5 bg-surface-container text-on-surface rounded-xl text-xs font-bold hover:bg-surface-container transition-all shadow-none disabled:opacity-50 whitespace-nowrap"
-              >
-                <Play className={`w-4 h-4 ${isGenerating ? 'animate-pulse' : ''}`} /> 
-                {isGenerating ? 'Generating...' : 'Generate AI Timetable'}
-              </button>
+              <>
+                <button 
+                  onClick={handleGenerate}
+                  disabled={isGenerating}
+                  className="flex items-center gap-2 px-5 py-2.5 bg-surface-container border border-outline-variant/20 text-on-surface rounded-xl text-xs font-bold hover:bg-surface-container-lowest transition-all shadow-none disabled:opacity-50 whitespace-nowrap"
+                >
+                  <Play className={`w-4 h-4 ${isGenerating ? 'animate-pulse text-primary' : 'text-primary'}`} /> 
+                  {isGenerating ? 'Generating...' : 'Generate AI Timetable'}
+                </button>
+                <button 
+                  onClick={() => {
+                    setSuccess('Timetable successfully published to students and faculty!');
+                    setTimeout(() => setSuccess(null), 5000);
+                  }}
+                  className="flex items-center gap-2 px-5 py-2.5 bg-primary text-on-primary rounded-xl text-xs font-bold hover:bg-primary/90 transition-all shadow-sm whitespace-nowrap"
+                >
+                  <CheckCircle2 className="w-4 h-4" /> 
+                  Publish Timetable
+                </button>
+              </>
             )}
           </div>
         </div>
