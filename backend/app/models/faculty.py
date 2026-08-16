@@ -24,6 +24,8 @@ class Faculty(Base):
     last_name = Column(String(100), nullable=False)
     designation = Column(String(100))
     specialization = Column(String(255), nullable=True)
+    phone = Column(String(20), nullable=True)
+    highest_qualification = Column(String(255), nullable=True)
     min_weekly_hours = Column(Integer, default=0)
     max_weekly_hours = Column(Integer, default=40)
     max_daily_hours = Column(Integer, default=5)

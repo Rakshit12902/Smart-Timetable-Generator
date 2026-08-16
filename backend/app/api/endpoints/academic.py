@@ -74,8 +74,24 @@ async def read_sections(skip: int = 0, limit: int = 100, db: AsyncSession = Depe
 
 @router.post("/sections/", response_model=SectionResponse)
 async def create_section(section: SectionCreate, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
-    db_section = Section(**section.model_dump(exclude={'institution_id'}), institution_id=current_user.institution_id)
+    from app.models.user import RoleEnum
+    import uuid
+    
+    # Create the user account for this section (for student login)
+    new_user = User(
+        email=f"section_{uuid.uuid4().hex[:8]}@example.com",
+        first_name=section.name,
+        last_name="(Section)",
+        role=RoleEnum.STUDENT,
+        institution_id=current_user.institution_id,
+        is_active=True
+    )
+    db.add(new_user)
+    await db.flush() # get user ID
+    
+    db_section = Section(**section.model_dump(exclude={'institution_id'}), institution_id=current_user.institution_id, user_id=new_user.id)
     db.add(db_section)
+    
     await db.commit()
     await db.refresh(db_section)
     return db_section
@@ -86,6 +102,15 @@ async def delete_section(section_id: UUID, db: AsyncSession = Depends(get_db), c
     db_section = result.scalars().first()
     if not db_section:
         raise HTTPException(status_code=404, detail="Section not found")
+        
+    if db_section.user_id:
+        user_result = await db.execute(select(User).where(User.id == db_section.user_id))
+        section_user = user_result.scalars().first()
+        if section_user:
+            from datetime import datetime
+            section_user.deleted_at = datetime.utcnow()
+            section_user.is_active = False
+            
     await db.delete(db_section)
     await db.commit()
     return {"message": "Section deleted successfully"}

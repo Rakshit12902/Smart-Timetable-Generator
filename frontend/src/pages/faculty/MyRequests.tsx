@@ -1,17 +1,45 @@
-import { Clock, CheckCircle2, XCircle, FileWarning, ArrowLeftRight, Filter } from 'lucide-react';
-import { useState } from 'react';
+import { Clock, CheckCircle2, XCircle, FileWarning, ArrowLeftRight, Filter, RefreshCw, AlertCircle } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { fetchApi } from '../../api';
+import { useAuthStore } from '../../store/authStore';
 
 export default function MyRequests() {
   const [filter, setFilter] = useState('All');
+  const [requests, setRequests] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  
+  const { contextId } = useAuthStore();
 
-  const mockRequests = [
-    { id: 'REQ-001', type: 'Timetable Change (Swap)', date: '12 Aug 2026', desc: 'Swap DBMS (Mon 10:00) with OS (Tue 11:15)', status: 'Approved' },
-    { id: 'REQ-002', type: 'Issue Report', date: '13 Aug 2026', desc: 'Room CSE-204 is occupied by ME Dept during my class.', status: 'Under Review' },
-    { id: 'REQ-003', type: 'Timetable Change', date: '14 Aug 2026', desc: 'Move AI Lab from Friday to Thursday.', status: 'Pending' },
-    { id: 'REQ-004', type: 'Issue Report', date: '10 Aug 2026', desc: 'Missing batch B2 in my Lab assignment.', status: 'Resolved' },
-  ];
+  useEffect(() => {
+    const loadRequests = async () => {
+      try {
+        setLoading(true);
+        // Fetch swap requests for this faculty
+        const swaps = await fetchApi(`/swaps/?faculty_id=${contextId}`);
+        
+        // Format them for the table
+        const formattedRequests = swaps.map((s: any) => ({
+          id: s.id.substring(0, 8),
+          type: 'Timetable Change (Swap)',
+          date: new Date(s.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+          desc: `Swap ${s.source_subject} (${s.source_day} ${s.source_time}) with ${s.target_subject} (${s.target_day} ${s.target_time})`,
+          status: s.status === 'PENDING' ? 'Pending' : s.status === 'APPROVED' ? 'Approved' : 'Rejected',
+          rawStatus: s.status
+        }));
+        
+        setRequests(formattedRequests);
+      } catch (err: any) {
+        setError(err.message || 'Failed to load requests');
+      } finally {
+        setLoading(false);
+      }
+    };
+    
+    loadRequests();
+  }, [contextId]);
 
-  const filteredRequests = mockRequests.filter(r => {
+  const filteredRequests = requests.filter(r => {
     if (filter === 'All') return true;
     if (filter === 'Pending') return r.status === 'Pending' || r.status === 'Under Review';
     if (filter === 'Resolved') return r.status === 'Approved' || r.status === 'Resolved' || r.status === 'Rejected';
@@ -73,6 +101,12 @@ export default function MyRequests() {
         </div>
       </div>
 
+      {error && (
+        <div className="mb-6 flex items-center gap-2 p-4 bg-red-50 text-red-700 rounded-xl border border-red-200">
+          <AlertCircle className="w-5 h-5 flex-shrink-0" /> {error}
+        </div>
+      )}
+
       <div className="bg-surface-container rounded-[2rem] p-1 shadow-none border border-outline-variant/10 overflow-hidden">
         <div className="overflow-x-auto rounded-[1.75rem]">
           <table className="w-full text-left border-collapse">
@@ -86,9 +120,18 @@ export default function MyRequests() {
               </tr>
             </thead>
             <tbody className="divide-y divide-outline-variant/10 bg-surface-container-lowest/30">
-              {filteredRequests.map((req) => (
+              {loading ? (
+                <tr>
+                  <td colSpan={5} className="px-6 py-12 text-center text-on-surface-variant">
+                    <div className="flex flex-col items-center justify-center gap-2">
+                      <RefreshCw className="w-6 h-6 animate-spin text-primary" />
+                      <p>Loading requests...</p>
+                    </div>
+                  </td>
+                </tr>
+              ) : filteredRequests.map((req) => (
                 <tr key={req.id} className="hover:bg-surface-container-lowest/60 transition-colors">
-                  <td className="px-6 py-4 font-bold text-xs text-on-surface-variant uppercase">{req.id}</td>
+                  <td className="px-6 py-4 font-bold text-xs text-on-surface-variant uppercase">REQ-{req.id}</td>
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-2">
                       {req.type.includes('Issue') ? <FileWarning className="w-4 h-4 text-amber-500" /> : <ArrowLeftRight className="w-4 h-4 text-blue-500" />}
@@ -96,7 +139,7 @@ export default function MyRequests() {
                     </div>
                   </td>
                   <td className="px-6 py-4 text-sm font-medium text-on-surface-variant">{req.date}</td>
-                  <td className="px-6 py-4 text-sm font-medium text-on-surface max-w-md truncate">{req.desc}</td>
+                  <td className="px-6 py-4 text-sm font-medium text-on-surface max-w-md truncate" title={req.desc}>{req.desc}</td>
                   <td className="px-6 py-4 text-right">
                     <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider border ${getStatusStyle(req.status)}`}>
                       {getStatusIcon(req.status)} {req.status}
@@ -105,7 +148,7 @@ export default function MyRequests() {
                 </tr>
               ))}
               
-              {filteredRequests.length === 0 && (
+              {!loading && filteredRequests.length === 0 && (
                 <tr>
                   <td colSpan={5} className="px-6 py-12 text-center text-on-surface-variant">
                     No requests found matching the current filter.

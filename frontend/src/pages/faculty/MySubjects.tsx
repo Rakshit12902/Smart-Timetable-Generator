@@ -1,15 +1,52 @@
-import { BookOpen, Layers, Clock, GraduationCap, ArrowRight, BookMarked, Activity, ShieldAlert, Sparkles, Building2 } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { BookOpen, Layers, Clock, GraduationCap, ArrowRight, BookMarked, Activity, ShieldAlert, Sparkles, Building2, RefreshCw, AlertTriangle } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
+import { getFacultySubjects } from '../../api';
 
 export default function MySubjects() {
   const { user, contextName } = useAuthStore();
+  const [subjects, setSubjects] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  const mockSubjects = [
-    { id: 1, code: 'CS301', name: 'Database Management Systems', program: 'B.Tech CSE', semester: 5, section: 'CSE-A', type: 'Theory', hours: 4 },
-    { id: 2, code: 'CS303', name: 'Operating Systems', program: 'B.Tech CSE', semester: 5, section: 'CSE-A', type: 'Theory', hours: 4 },
-    { id: 3, code: 'CS301-P', name: 'DBMS Lab', program: 'B.Tech CSE', semester: 5, section: 'CSE-A1 (Batch)', type: 'Practical', hours: 2 },
-    { id: 4, code: 'AI401', name: 'Artificial Intelligence', program: 'B.Tech CSE', semester: 7, section: 'CSE-B', type: 'Theory', hours: 3 },
-  ];
+  useEffect(() => {
+    const fetchSubjects = async () => {
+      try {
+        setLoading(true);
+        const data = await getFacultySubjects();
+        setSubjects(data);
+      } catch (err: any) {
+        setError(err.message || 'Failed to load subjects');
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchSubjects();
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[500px]">
+        <div className="flex flex-col items-center gap-4 text-primary">
+          <RefreshCw className="w-8 h-8 animate-spin" />
+          <p className="font-bold animate-pulse">Loading subjects...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="p-6 max-w-7xl mx-auto">
+        <div className="bg-error-container text-on-error-container p-4 rounded-xl flex items-center gap-3">
+          <AlertTriangle className="w-5 h-5" />
+          <p>{error}</p>
+        </div>
+      </div>
+    );
+  }
+
+  const totalHours = subjects.reduce((acc, s) => acc + s.lecture_hours + s.practical_hours, 0);
 
   return (
     <div className="space-y-6 pb-10 max-w-7xl mx-auto">
@@ -27,7 +64,7 @@ export default function MySubjects() {
           </div>
           <div>
             <p className="text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-0.5">Total Subjects</p>
-            <p className="text-2xl font-bold text-on-surface">{mockSubjects.length}</p>
+            <p className="text-2xl font-bold text-on-surface">{subjects.length}</p>
           </div>
         </div>
         <div className="flex items-center gap-4">
@@ -35,14 +72,14 @@ export default function MySubjects() {
             <Clock className="w-6 h-6" />
           </div>
           <div>
-            <p className="text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-0.5">Total Weekly Hours</p>
-            <p className="text-2xl font-bold text-on-surface">{mockSubjects.reduce((acc, s) => acc + s.hours, 0)}</p>
+            <p className="text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-0.5">Total Subject Hours</p>
+            <p className="text-2xl font-bold text-on-surface">{totalHours}</p>
           </div>
         </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-2 gap-6">
-        {mockSubjects.map((subject, index) => {
+        {subjects.map((subject, index) => {
           const styles = [
             { bg: 'bg-[#f4f7f6] dark:bg-gradient-to-br dark:from-blue-800/80 dark:to-blue-950/80 dark:border-blue-500/30 dark:hover:border-blue-400/50', blob: 'from-[#e0efeb] dark:from-blue-400/15', iconBg: 'bg-[#89a8b2] dark:bg-blue-500/30', iconColor: 'text-[#1a365d] dark:text-blue-100' },
             { bg: 'bg-[#f8f6f0] dark:bg-gradient-to-br dark:from-emerald-800/80 dark:to-emerald-950/80 dark:border-emerald-500/30 dark:hover:border-emerald-400/50', blob: 'from-[#d4ecd9] dark:from-emerald-400/15', iconBg: 'bg-[#98c9a3] dark:bg-emerald-500/30', iconColor: 'text-[#1d4d29] dark:text-emerald-100' },
@@ -76,16 +113,16 @@ export default function MySubjects() {
                 
                 <div className="mt-auto grid grid-cols-2 gap-4">
                   <div className="bg-surface-container-lowest/50 rounded-2xl p-4 border border-outline-variant/10 flex flex-col gap-1">
-                    <span className="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider flex items-center gap-1.5"><GraduationCap className="w-3.5 h-3.5" /> Program</span>
-                    <span className="text-sm font-bold text-on-surface">{subject.program} (Sem {subject.semester})</span>
+                    <span className="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider flex items-center gap-1.5"><Layers className="w-3.5 h-3.5" /> Assigned Sections</span>
+                    <span className="text-sm font-bold text-on-surface">{subject.sections_count} Sections</span>
                   </div>
                   <div className="bg-surface-container-lowest/50 rounded-2xl p-4 border border-outline-variant/10 flex flex-col gap-1">
-                    <span className="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider flex items-center gap-1.5"><Layers className="w-3.5 h-3.5" /> Section / Batch</span>
-                    <span className="text-sm font-bold text-on-surface">{subject.section}</span>
+                    <span className="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider flex items-center gap-1.5"><GraduationCap className="w-3.5 h-3.5" /> Credits</span>
+                    <span className="text-sm font-bold text-on-surface">{subject.credits} Credits</span>
                   </div>
                   <div className="col-span-2 bg-surface-container-lowest/50 rounded-2xl p-4 border border-outline-variant/10 flex flex-col gap-1">
-                    <span className="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider flex items-center gap-1.5"><Clock className="w-3.5 h-3.5" /> Workload</span>
-                    <span className="text-sm font-bold text-on-surface">{subject.hours} Hours / Week</span>
+                    <span className="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider flex items-center gap-1.5"><Clock className="w-3.5 h-3.5" /> Course Workload</span>
+                    <span className="text-sm font-bold text-on-surface">{subject.lecture_hours + subject.practical_hours} Hours / Week</span>
                   </div>
                 </div>
               </div>

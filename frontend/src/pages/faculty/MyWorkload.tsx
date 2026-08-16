@@ -1,14 +1,53 @@
-import { Clock, BookOpen, Activity, AlertCircle, Layers } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Clock, BookOpen, Activity, AlertCircle, Layers, RefreshCw, AlertTriangle } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
+import { getFacultyDashboard } from '../../api';
 
 export default function MyWorkload() {
   const { user } = useAuthStore();
+  const [data, setData] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  const maxHours = 18;
-  const theoryHours = 10;
-  const practicalHours = 4;
-  const tutorialHours = 2;
-  const totalHours = theoryHours + practicalHours + tutorialHours;
+  useEffect(() => {
+    const loadData = async () => {
+      try {
+        setLoading(true);
+        const dashboardData = await getFacultyDashboard();
+        setData(dashboardData);
+      } catch (err: any) {
+        setError(err.message || 'Failed to load workload data');
+      } finally {
+        setLoading(false);
+      }
+    };
+    loadData();
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[500px]">
+        <div className="flex flex-col items-center gap-4 text-primary">
+          <RefreshCw className="w-8 h-8 animate-spin" />
+          <p className="font-bold animate-pulse">Loading workload...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="p-6 max-w-7xl mx-auto">
+        <div className="bg-error-container text-on-error-container p-4 rounded-xl flex items-center gap-3">
+          <AlertTriangle className="w-5 h-5" />
+          <p>{error}</p>
+        </div>
+      </div>
+    );
+  }
+
+  const maxHours = 18; // Default limit
+  const totalHours = data?.weekly_hours || 0;
   const percentage = Math.min((totalHours / maxHours) * 100, 100);
 
   let statusClass = "text-emerald-600 dark:text-emerald-400";
@@ -66,14 +105,14 @@ export default function MyWorkload() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-6 border-t border-outline-variant/30">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-6 border-t border-outline-variant/30">
             <div className="bg-surface-container-lowest border border-outline-variant/30 rounded-2xl p-5 flex items-center gap-4">
               <div className="w-12 h-12 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
                 <BookOpen className="w-6 h-6" />
               </div>
               <div>
-                <p className="text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-0.5">Theory</p>
-                <p className="text-xl font-bold text-on-surface">{theoryHours} hrs</p>
+                <p className="text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-0.5">Total Assigned Classes</p>
+                <p className="text-xl font-bold text-on-surface">{data?.total_classes || 0}</p>
               </div>
             </div>
             <div className="bg-surface-container-lowest border border-outline-variant/30 rounded-2xl p-5 flex items-center gap-4">
@@ -81,17 +120,8 @@ export default function MyWorkload() {
                 <Layers className="w-6 h-6" />
               </div>
               <div>
-                <p className="text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-0.5">Practical</p>
-                <p className="text-xl font-bold text-on-surface">{practicalHours} hrs</p>
-              </div>
-            </div>
-            <div className="bg-surface-container-lowest border border-outline-variant/30 rounded-2xl p-5 flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
-                <Clock className="w-6 h-6" />
-              </div>
-              <div>
-                <p className="text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-0.5">Tutorial</p>
-                <p className="text-xl font-bold text-on-surface">{tutorialHours} hrs</p>
+                <p className="text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-0.5">Free Periods</p>
+                <p className="text-xl font-bold text-on-surface">{data?.free_periods || 0}</p>
               </div>
             </div>
           </div>

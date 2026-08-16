@@ -229,15 +229,44 @@ async def get_admin_stats(db: AsyncSession = Depends(get_db), current_user: User
     )
     sec_count = sec_query.scalar() or 0
     
-    room_count = await db.execute(select(func.count(Room.id)).where(Room.institution_id == current_user.institution_id, Room.deleted_at == None))
+    # Rooms belonging to department
+    room_query = await db.execute(
+        select(func.count(Room.id))
+        .where(Room.institution_id == current_user.institution_id)
+        .where(Room.department_id == current_user.department_id)
+        .where(Room.type.notin_(['Lab', 'Laboratory']))
+        .where(Room.deleted_at == None)
+    )
+    room_count = room_query.scalar() or 0
+
+    # Labs belonging to department
+    lab_query = await db.execute(
+        select(func.count(Room.id))
+        .where(Room.institution_id == current_user.institution_id)
+        .where(Room.department_id == current_user.department_id)
+        .where(Room.type.in_(['Lab', 'Laboratory']))
+        .where(Room.deleted_at == None)
+    )
+    lab_count = lab_query.scalar() or 0
+    
+    # Active timetables (distinct semesters with entries in this department)
+    from app.models.timetable import TimetableEntry
+    tt_query = await db.execute(
+        select(func.count(func.distinct(TimetableEntry.semester_id)))
+        .join(Semester, TimetableEntry.semester_id == Semester.id)
+        .join(Program, Semester.program_id == Program.id)
+        .where(Program.department_id == current_user.department_id)
+        .where(TimetableEntry.deleted_at == None)
+    )
+    active_tt_count = tt_query.scalar() or 0
     
     return {
         "faculty": fac_count.scalar() or 0,
         "subjects": sub_count.scalar() or 0,
         "sections": sec_count,
-        "rooms": room_count.scalar() or 0,
-        "labs": 0,
-        "activeTimetables": 0,
+        "rooms": room_count,
+        "labs": lab_count,
+        "activeTimetables": active_tt_count,
         "draftTimetables": 0,
         "hardConflicts": 0,
         "softConflicts": 0

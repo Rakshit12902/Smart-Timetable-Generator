@@ -18,7 +18,6 @@ export default function Rooms() {
   const [newType, setNewType] = useState('Theory');
   const [newDeptId, setNewDeptId] = useState('');
   const [newHasProjector, setNewHasProjector] = useState(false);
-  const [newBuildingName, setNewBuildingName] = useState('');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -50,16 +49,16 @@ export default function Rooms() {
     e.preventDefault();
     try {
       const payload = {
-        room_number: newRoomNumber,
-        capacity: parseInt(newCapacity, 10),
-        type: newType,
-        department_id: newDeptId || null,
-        has_projector: newHasProjector,
-        has_smart_board: false,
-        building_name: newBuildingName || null,
-        institution_id: DEFAULT_INSTITUTION_ID,
-        building_id: DEFAULT_BUILDING_ID
-      };
+      room_number: newRoomNumber,
+      capacity: parseInt(newCapacity, 10),
+      type: newType,
+      department_id: newDeptId || null,
+      has_projector: newHasProjector,
+      has_smart_board: false,
+      institution_id: DEFAULT_INSTITUTION_ID,
+      building_id: DEFAULT_BUILDING_ID
+    };
+
 
       if (editingId) {
         await fetchApi(`/rooms/${editingId}`, { method: 'PUT', body: JSON.stringify(payload) });
@@ -92,7 +91,6 @@ export default function Rooms() {
     setNewType(room.type);
     setNewDeptId(room.department_id || '');
     setNewHasProjector(room.has_projector);
-    setNewBuildingName(room.building_name || '');
     setIsModalOpen(true);
   };
 
@@ -103,7 +101,6 @@ export default function Rooms() {
     setNewType('Theory');
     setNewDeptId('');
     setNewHasProjector(false);
-    setNewBuildingName('');
   };
 
   const filteredRooms = rooms.filter(room => 
@@ -353,16 +350,7 @@ export default function Rooms() {
               placeholder="e.g. 101A"
             />
           </div>
-          <div>
-            <label className="block text-sm font-medium text-on-surface">Building Name (Optional)</label>
-            <input 
-              type="text" 
-              value={newBuildingName} 
-              onChange={(e) => setNewBuildingName(e.target.value)}
-              className="mt-1 block w-full rounded-xl border border-outline-variant/50 py-2 px-3 text-on-surface bg-surface-container-lowest focus:ring-2 focus:ring-primary"
-              placeholder="e.g. Science Block"
-            />
-          </div>
+          
           <div>
             <label className="block text-sm font-medium text-on-surface mb-1">Department (Optional)</label>
             <SearchableSelect 

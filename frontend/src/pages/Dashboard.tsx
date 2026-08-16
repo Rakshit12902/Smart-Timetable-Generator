@@ -29,6 +29,17 @@ export default function Dashboard() {
     return <StudentToday />;
   }
 
+  if (!role) {
+    return (
+      <div className="flex items-center justify-center min-h-[500px]">
+        <div className="flex flex-col items-center gap-4 text-primary">
+          <RefreshCw className="w-8 h-8 animate-spin" />
+          <p className="font-bold animate-pulse">Loading dashboard...</p>
+        </div>
+      </div>
+    );
+  }
+
   return <FallbackDashboard />;
 }
 

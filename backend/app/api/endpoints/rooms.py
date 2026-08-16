@@ -20,7 +20,9 @@ async def read_rooms(skip: int = 0, limit: int = 100, db: AsyncSession = Depends
 
 @router.post("/", response_model=RoomResponse)
 async def create_room(room: RoomCreate, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
-    db_room = Room(**room.model_dump(), institution_id=current_user.institution_id)
+    data = room.model_dump()
+    data["institution_id"] = current_user.institution_id
+    db_room = Room(**data)
     db.add(db_room)
     await db.commit()
     await db.refresh(db_room)

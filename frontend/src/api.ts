@@ -63,6 +63,24 @@ export async function getDepartment(id: string) {
   return fetchApi(`/departments/${id}`);
 }
 
+export async function simulateTimetableAction(actionType: string) {
+  return fetchApi('/analytics/simulate', {
+    method: 'POST',
+    body: JSON.stringify({ action: actionType }),
+  });
+}
+
+// ==========================================
+// Faculty Portal Endpoints
+// ==========================================
+
+export const getFacultyDashboard = () => fetchApi('/faculty-portal/me/dashboard');
+export const getFacultySubjects = () => fetchApi('/faculty-portal/me/subjects');
+export const getFacultySections = () => fetchApi('/faculty-portal/me/sections');
+export const getFacultySchedule = () => fetchApi('/faculty-portal/me/schedule');
+export const getFacultyProfile = () => fetchApi('/faculty-portal/me/profile');
+export const updateFacultyProfile = (data: any) => fetchApi('/faculty-portal/me/profile', { method: 'PUT', body: JSON.stringify(data) });
+
 export async function createDepartment(data: any) {
   return fetchApi('/departments/', {
     method: 'POST',

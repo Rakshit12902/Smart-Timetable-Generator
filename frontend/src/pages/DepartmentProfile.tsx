@@ -80,7 +80,6 @@ export default function DepartmentProfile() {
     };
     fetchDept();
   }, [contextId]);
-
   const handleSaveAllSettings = async () => {
     if (!contextId) return;
 

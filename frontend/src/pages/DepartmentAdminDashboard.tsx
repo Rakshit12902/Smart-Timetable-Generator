@@ -74,9 +74,9 @@ export default function DepartmentAdminDashboard() {
           <p className="text-on-surface-variant mt-1">Manage your academic resources, faculty, and timetables.</p>
         </div>
         <div className="flex gap-3">
-          <Link to="/preferences" className="flex items-center gap-2 px-4 py-2 bg-surface-container border border-outline-variant/30 text-on-surface rounded-xl hover:bg-surface-container-low transition-colors font-medium">
+          <Link to="/constraints" className="flex items-center gap-2 px-4 py-2 bg-surface-container border border-outline-variant/30 text-on-surface rounded-xl hover:bg-surface-container-low transition-colors font-medium">
             <Settings className="w-4 h-4" />
-            Preferences
+            Time & Constraints
           </Link>
           <Link to="/timetable" className="flex items-center gap-2 px-4 py-2 bg-primary text-on-primary rounded-xl font-medium hover:bg-primary/90 transition-colors shadow-sm">
             <PlayCircle className="w-4 h-4" />
@@ -245,11 +245,18 @@ export default function DepartmentAdminDashboard() {
           <div className="bg-gradient-to-br from-primary to-tertiary rounded-3xl p-6 text-on-primary relative overflow-hidden">
             <div className="absolute -right-6 -top-6 w-32 h-32 bg-white/10 rounded-full blur-2xl"></div>
             <div className="relative z-10">
-              <h3 className="font-bold text-lg mb-2">Need Help?</h3>
-              <p className="text-sm text-on-primary/80 mb-4">Check the documentation for timetable generation best practices.</p>
-              <button className="w-full py-2 bg-white/20 hover:bg-white/30 backdrop-blur-sm rounded-xl text-sm font-bold transition-colors">
-                View Guide
-              </button>
+              <h3 className="font-bold text-lg mb-2">System Health</h3>
+              <p className="text-sm text-on-primary/80 mb-4">
+                {stats.faculty > 0 && stats.subjects > 0 
+                  ? "All systems operational. Timetable generation is ready."
+                  : "Missing core academic data. Please add faculty and subjects."}
+              </p>
+              <div className="w-full bg-white/20 rounded-full h-2 mb-2">
+                <div className="bg-white h-2 rounded-full" style={{ width: stats.faculty > 0 && stats.subjects > 0 ? '100%' : '30%' }}></div>
+              </div>
+              <p className="text-xs text-on-primary/60 font-medium">
+                {stats.faculty > 0 && stats.subjects > 0 ? "100% Ready" : "Setup Incomplete"}
+              </p>
             </div>
           </div>
         </div>

@@ -19,3 +19,11 @@ class CourseAllocationResponse(CourseAllocationBase):
     updated_at: datetime
     
     model_config = ConfigDict(from_attributes=True)
+
+from typing import List
+
+class CourseAllocationBulkCreate(BaseModel):
+    institution_id: UUID
+    faculty_id: UUID
+    subject_ids: List[UUID]
+    section_ids: List[UUID]

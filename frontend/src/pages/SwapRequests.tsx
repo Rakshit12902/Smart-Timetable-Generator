@@ -31,7 +31,7 @@ export default function SwapRequests() {
       const query = role === 'Faculty' ? `?faculty_id=${contextId}` : '';
       const [reqs, tt, facs] = await Promise.all([
         fetchApi(`/swaps/${query}`),
-        fetchApi('/timetable/'),
+        fetchApi('/timetable/?all=true'),
         fetchApi('/faculty/')
       ]);
       setRequests(reqs);
@@ -285,7 +285,7 @@ export default function SwapRequests() {
                       <div className="text-xs text-on-surface-variant">{req.target_day} @ {req.target_time}</div>
                     </td>
                     <td className="px-6 py-4 text-right">
-                      {req.status === 'PENDING' && role === 'Admin' ? (
+                      {req.status === 'PENDING' && (role === 'Admin' || role === 'SuperAdmin') ? (
                         <div className="flex items-center justify-end gap-2">
                           <button onClick={() => handleAction(req.id, 'approve')} className="p-1.5 text-green-600 hover:bg-green-50 rounded-lg transition-colors border border-transparent hover:border-green-200" title="Approve Swap">
                             <Check className="w-5 h-5" />

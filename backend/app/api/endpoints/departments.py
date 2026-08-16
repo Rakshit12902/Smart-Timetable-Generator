@@ -9,8 +9,74 @@ from app.models.user import User
 from app.api.deps import get_current_active_user
 from app.models.core import Department
 from app.schemas.core import DepartmentCreate, DepartmentResponse
+from typing import Dict, Any
 
 router = APIRouter()
+
+@router.get("/me/settings")
+async def get_my_settings(db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
+    try:
+        dept_id = current_user.department_id
+        role_val = str(getattr(current_user.role, 'value', current_user.role))
+        
+        if role_val == "STUDENT":
+            from app.models.core import Section, Semester, Program
+            sec_result = await db.execute(select(Section).where(Section.user_id == current_user.id))
+            sec = sec_result.scalars().first()
+            if sec:
+                dept_query = await db.execute(
+                    select(Department.id)
+                    .join(Program, Program.department_id == Department.id)
+                    .join(Semester, Semester.program_id == Program.id)
+                    .where(Semester.id == sec.semester_id)
+                )
+                dept_id = dept_query.scalar()
+                
+        elif role_val == "FACULTY":
+            from app.models.faculty import Faculty
+            fac_result = await db.execute(select(Faculty).where(Faculty.user_id == current_user.id))
+            fac = fac_result.scalars().first()
+            if fac:
+                dept_id = fac.department_id
+
+        if not dept_id:
+            return {}
+        
+        result = await db.execute(select(Department).where(Department.id == dept_id))
+        dept = result.scalars().first()
+        if not dept:
+            return {}
+            
+        return dept.settings or {}
+    except Exception as e:
+        import traceback
+        error_msg = traceback.format_exc()
+        raise HTTPException(status_code=500, detail=error_msg)
+
+@router.put("/me/settings")
+async def update_my_settings(settings: Dict[str, Any], db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
+    if not current_user.department_id:
+        raise HTTPException(status_code=400, detail="User is not assigned to a department")
+        
+    result = await db.execute(select(Department).where(Department.id == current_user.department_id))
+    dept = result.scalars().first()
+    if not dept:
+        raise HTTPException(status_code=404, detail="Department not found")
+        
+    current_settings = dept.settings or {}
+    
+    # Perform a shallow merge so we don't wipe out other keys
+    for key, value in settings.items():
+        current_settings[key] = value
+        
+    dept.settings = current_settings
+    
+    # Inform SQLAlchemy that the JSON column was modified
+    from sqlalchemy.orm.attributes import flag_modified
+    flag_modified(dept, "settings")
+    
+    await db.commit()
+    return dept.settings
 
 @router.get("/", response_model=List[DepartmentResponse])
 async def read_departments(skip: int = 0, limit: int = 100, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):

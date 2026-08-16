@@ -74,7 +74,6 @@ export default function Sidebar() {
           items: [
             { icon: CalendarDays, label: 'Today\'s Classes', path: '/today' },
             { icon: CalendarDays, label: 'Weekly Timetable', path: '/timetable' },
-            { icon: DoorOpen, label: 'Free Periods', path: '/free-periods' },
           ]
         },
         {
@@ -141,6 +140,7 @@ export default function Sidebar() {
             { icon: Sliders, label: 'Course Allocations', path: '/allocations' },
             { icon: ClipboardList, label: 'Time & Constraints', path: '/constraints' },
             { icon: CalendarDays, label: 'Timetable & Editor', path: '/timetable' },
+            { icon: ArrowLeftRight, label: 'Swap Requests', path: '/requests/change' },
           ]
         },
         {
@@ -198,15 +198,15 @@ export default function Sidebar() {
           <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${role === 'SuperAdmin' ? 'bg-amber-500/20 text-amber-500' : 'bg-primary-container text-on-primary-container'}`}>
             {role === 'SuperAdmin' ? <Crown className="w-4 h-4" /> : (
               <span className="font-medium text-sm">
-                {role === 'Admin' ? 'A' : role.charAt(0)}
+                {role === 'Admin' ? 'A' : (role ? role.charAt(0) : '?')}
               </span>
             )}
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-sm font-medium text-on-surface truncate">
-              {role === 'Admin' ? 'Admin User' : (role === 'SuperAdmin' ? 'Super Admin' : contextName)}
+              {role === 'Admin' ? 'Admin User' : (role === 'SuperAdmin' ? 'Super Admin' : (contextName || 'User'))}
             </p>
-            <p className="text-xs text-on-surface-variant truncate">{role === 'SuperAdmin' ? 'System Override' : role}</p>
+            <p className="text-xs text-on-surface-variant truncate">{role === 'SuperAdmin' ? 'System Override' : (role || 'Guest')}</p>
           </div>
         </div>
         

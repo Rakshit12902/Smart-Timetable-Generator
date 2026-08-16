@@ -111,7 +111,7 @@ export default function Timetable() {
   const [warnings, setWarnings] = useState<string[]>([]);
   
   const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
-  const times = [
+  const [times, setTimes] = useState<any[]>([
     { start: '09:00', end: '10:00', type: 'class' },
     { start: '10:00', end: '11:00', type: 'class' },
     { start: '11:00', end: '11:10', type: 'break', label: '10m Break' },
@@ -120,7 +120,7 @@ export default function Timetable() {
     { start: '13:10', end: '14:00', type: 'break', label: 'Lunch Break' },
     { start: '14:00', end: '15:00', type: 'class' },
     { start: '15:00', end: '16:00', type: 'class' },
-  ];
+  ]);
 
   const loadTimetable = async () => {
     try {
@@ -139,13 +139,23 @@ export default function Timetable() {
         fetchApi('/programs/'),
         fetchApi('/academic/sections/'),
         fetchApi('/faculty/'),
-        fetchApi('/rooms/')
+        fetchApi('/rooms/'),
       ]);
+      const settings = await fetchApi('/departments/me/settings').catch(() => null);
       setSemesters(sems);
       setPrograms(progs);
       setSections(secs);
       setFacultyList(facs);
       setRoomsList(rms);
+      
+      if (settings && settings.timeSlots && settings.timeSlots.length > 0) {
+        setTimes(settings.timeSlots.map((ts: any) => ({
+          start: ts.start,
+          end: ts.end,
+          type: ts.type.toLowerCase(),
+          label: ts.name
+        })));
+      }
     } catch (err) {
       console.error(err);
     }
@@ -273,8 +283,8 @@ export default function Timetable() {
   };
 
   const filteredTimetable = timetable.filter(entry => {
-    if (role === 'Faculty') return entry.faculty_id === contextId || entry.faculty === contextName;
-    if (role === 'Student') return entry.section_id === contextId;
+    // Backend already filters the timetable for Faculty and Student based on their context
+    if (role === 'Faculty' || role === 'Student') return true;
 
     if (activeViewMode === 'Section') {
       if (targetSemesterId && entry.semester_id !== targetSemesterId) return false;
@@ -313,7 +323,9 @@ export default function Timetable() {
                 <span className="text-[10px] font-extrabold uppercase tracking-widest text-outline">Smart Scheduler</span>
                 <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-extrabold uppercase tracking-wider">v2.0 Phase 2</span>
               </div>
-              <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white tracking-tight">Timetable Master</h1>
+              <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white tracking-tight">
+                {role === 'Student' ? `${contextName} Timetable` : 'Timetable Master'}
+              </h1>
             </div>
           </div>
 

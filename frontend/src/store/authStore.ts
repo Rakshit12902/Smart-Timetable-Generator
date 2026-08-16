@@ -12,10 +12,10 @@ interface AuthState {
 }
 
 export const useAuthStore = create<AuthState>((set) => ({
-  role: 'Admin', // Default to Admin for now
+  role: null as unknown as Role, // Start as null until AuthContext sets it
   contextId: null,
   contextName: null,
   user: null,
   setAuth: (role, contextId = null, contextName = null, user = null) => set({ role, contextId, contextName, user }),
-  logout: () => set({ role: 'Admin', contextId: null, contextName: null, user: null }),
+  logout: () => set({ role: null as unknown as Role, contextId: null, contextName: null, user: null }),
 }));

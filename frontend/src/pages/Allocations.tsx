@@ -2,6 +2,7 @@ import { BookOpen, Users, Building, Plus, Trash2, ArrowRight, Library, Graduatio
 import { useState, useEffect } from 'react';
 import Modal from '../components/Modal';
 import SearchableSelect from '../components/SearchableSelect';
+import MultiSearchableSelect from '../components/MultiSearchableSelect';
 import { fetchApi, DEFAULT_INSTITUTION_ID } from '../api';
 
 export default function Allocations() {
@@ -16,9 +17,9 @@ export default function Allocations() {
   const [expandedFacId, setExpandedFacId] = useState<string | null>(null);
   
   const [newFacId, setNewFacId] = useState('');
-  const [newSubId, setNewSubId] = useState('');
+  const [newSubIds, setNewSubIds] = useState<string[]>([]);
   const [newProgId, setNewProgId] = useState('');
-  const [newSecId, setNewSecId] = useState('');
+  const [newSecIds, setNewSecIds] = useState<string[]>([]);
   const [newSemId, setNewSemId] = useState('');
   const [newBatch, setNewBatch] = useState('');
   
@@ -46,9 +47,9 @@ export default function Allocations() {
       setPrograms(progs);
       
       if (facs.length > 0) setNewFacId(facs[0].id);
-      if (subs.length > 0) setNewSubId(subs[0].id);
+      if (subs.length > 0) setNewSubIds([subs[0].id]);
       if (secs.length > 0) {
-          setNewSecId(secs[0].id);
+          setNewSecIds([secs[0].id]);
           setNewSemId(secs[0].semester_id);
       }
     } catch (err) {
@@ -60,16 +61,19 @@ export default function Allocations() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (newSubIds.length === 0 || newSecIds.length === 0) {
+      alert("Please select at least one subject and one section.");
+      return;
+    }
+    
     try {
-      await fetchApi('/allocations/', {
+      await fetchApi('/allocations/bulk', {
         method: 'POST',
         body: JSON.stringify({
           institution_id: DEFAULT_INSTITUTION_ID,
           faculty_id: newFacId,
-          subject_id: newSubId,
-          section_id: newSecId,
-          semester_id: newSemId,
-          batch: newBatch || null
+          subject_ids: newSubIds,
+          section_ids: newSecIds
         })
       });
       setIsModalOpen(false);
@@ -313,12 +317,18 @@ export default function Allocations() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-on-surface mb-1">Subject</label>
-            <SearchableSelect 
-              value={newSubId} 
-              onChange={(val) => setNewSubId(val)} 
-              options={subjects.map(s => ({ value: s.id, label: `${s.name} (${s.code})` }))}
-              placeholder="Select Subject"
+            <label className="block text-sm font-medium text-on-surface mb-1">Subjects</label>
+            <MultiSearchableSelect 
+              value={newSubIds} 
+              onChange={(val) => setNewSubIds(val)} 
+              options={subjects
+                .filter(s => {
+                  if (!newFacId) return true;
+                  const selectedFac = faculty.find(f => f.id === newFacId);
+                  return selectedFac ? s.department_id === selectedFac.department_id : true;
+                })
+                .map(s => ({ value: s.id, label: `${s.name} (${s.code})` }))}
+              placeholder="Select Subjects"
             />
           </div>
           <div>
@@ -328,7 +338,7 @@ export default function Allocations() {
               onChange={(val) => {
                 setNewProgId(val);
                 setNewSemId(''); // Reset semester when program changes
-                setNewSecId(''); // Reset section when program changes
+                setNewSecIds([]); // Reset sections when program changes
               }} 
               options={programs.map(p => ({ value: p.id, label: p.name }))}
               placeholder="Select Program"
@@ -341,7 +351,7 @@ export default function Allocations() {
                 value={newSemId} 
                 onChange={(val) => {
                   setNewSemId(val);
-                  setNewSecId(''); // Reset section when semester changes
+                  setNewSecIds([]); // Reset sections when semester changes
                 }} 
                 disabled={!newProgId}
                 options={semesters.filter(sem => sem.program_id === newProgId).map((sem) => {
@@ -351,13 +361,13 @@ export default function Allocations() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-on-surface mb-1">Section</label>
-              <SearchableSelect 
-                value={newSecId} 
-                onChange={(val) => setNewSecId(val)} 
+              <label className="block text-sm font-medium text-on-surface mb-1">Sections</label>
+              <MultiSearchableSelect 
+                value={newSecIds} 
+                onChange={(val) => setNewSecIds(val)} 
                 disabled={!newSemId}
                 options={sections.filter(s => s.semester_id === newSemId).map(s => ({ value: s.id, label: s.name }))}
-                placeholder={newSemId ? "Select Section" : "Select Semester First"}
+                placeholder={newSemId ? "Select Sections" : "Select Semester First"}
               />
             </div>
           </div>

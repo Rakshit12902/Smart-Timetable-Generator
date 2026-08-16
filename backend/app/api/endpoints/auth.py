@@ -105,6 +105,18 @@ async def login(
         if sec:
             context_id = str(sec.id)
             context_name = sec.name
+            
+            # Fetch Department Name for detailed display
+            from app.models.core import Semester, Program, Department
+            dept_query = await db.execute(
+                select(Department.name)
+                .join(Program, Program.department_id == Department.id)
+                .join(Semester, Semester.program_id == Program.id)
+                .where(Semester.id == sec.semester_id)
+            )
+            dept_name = dept_query.scalar()
+            if dept_name:
+                context_name = f"{sec.name} - {dept_name}"
     elif user.role == RoleEnum.FACULTY:
         fac_result = await db.execute(select(Faculty).where(Faculty.user_id == user.id))
         fac = fac_result.scalars().first()

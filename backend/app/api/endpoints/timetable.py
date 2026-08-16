@@ -12,7 +12,7 @@ from app.models.user import User
 from app.api.deps import get_current_active_user
 from app.models.timetable import TimetableEntry
 from app.models.scheduling import CourseAllocation
-from app.models.core import Section
+from app.models.core import Section, Department
 from app.models.faculty import Faculty
 from app.models.faculty_preferences import FacultyPreference
 from app.models.infrastructure import Subject, Room
@@ -69,9 +69,16 @@ async def trigger_generation(req: GenerateRequest, db: AsyncSession = Depends(ge
     for a in allocations:
         subject_result = await db.execute(select(Subject).where(Subject.institution_id == current_user.institution_id).where(Subject.id == a.subject_id))
         subject = subject_result.scalars().first()
-        is_lab = bool(subject and (subject.type in ['Practical', 'Lab'] or getattr(subject, 'weekly_lab_hours', 0) > 0))
-        weekly_hours = (subject.weekly_lab_hours if (is_lab and getattr(subject, 'weekly_lab_hours', 0) > 0) else getattr(subject, 'weekly_theory_hours', 1)) if subject else 1
-        if weekly_hours == 0:
+        if subject:
+            is_lab = bool(subject.type.lower() in ['practical', 'lab', 'laboratory'] or subject.practical_hours > 0)
+            if is_lab:
+                weekly_hours = subject.practical_hours if subject.practical_hours > 0 else getattr(subject, 'lab_block_size', 2)
+            else:
+                weekly_hours = (subject.lecture_hours or 0) + (subject.tutorial_hours or 0)
+                if weekly_hours == 0:
+                    weekly_hours = 1
+        else:
+            is_lab = False
             weekly_hours = 1
         alloc_data.append({
             "id": str(a.id),
@@ -92,34 +99,28 @@ async def trigger_generation(req: GenerateRequest, db: AsyncSession = Depends(ge
     
     existing_schedules = []
     if req.semester_id or req.section_id:
-        # Fetch existing timetable entries that we are NOT overwriting
-        # (e.g. other semesters, or other sections in the same semester)
-        conds = [TimetableEntry.deleted_at == None]
+        stmt = (
+            select(TimetableEntry, CourseAllocation.faculty_id, CourseAllocation.section_id)
+            .join(CourseAllocation, TimetableEntry.allocation_id == CourseAllocation.id)
+            .where(TimetableEntry.institution_id == current_user.institution_id)
+            .where(TimetableEntry.deleted_at == None)
+        )
         
-        if req.section_id:
-            # We are generating for a specific section, so ALL other sections' entries are existing schedules
-            # Wait, TimetableEntry doesn't have section_id directly, it has allocation_id.
-            # Let's fetch all active entries and then filter by allocation in python, or join.
-            pass
-        elif req.semester_id:
-            conds.append(TimetableEntry.semester_id != req.semester_id)
+        if req.semester_id:
+            stmt = stmt.where(TimetableEntry.semester_id != req.semester_id)
             
-        existing_result = await db.execute(select(TimetableEntry).where(TimetableEntry.institution_id == current_user.institution_id).where(and_(*conds)))
-        existing_entries = existing_result.scalars().all()
-        for e in existing_entries:
-            # Need faculty_id and section_id. It's on CourseAllocation
-            a_result = await db.execute(select(CourseAllocation).where(CourseAllocation.institution_id == current_user.institution_id).where(CourseAllocation.id == e.allocation_id))
-            a = a_result.scalars().first()
-            if a:
-                if req.section_id and a.section_id == req.section_id:
-                    # Skip. We will be overwriting these entries.
-                    continue
-                existing_schedules.append({
-                    "faculty_id": str(a.faculty_id),
-                    "room_id": str(e.room_id),
-                    "day_of_week": e.day_of_week,
-                    "start_time": e.start_time
-                })
+        existing_result = await db.execute(stmt)
+        for e, fac_id, sec_id in existing_result:
+            if req.section_id and sec_id == req.section_id:
+                continue
+                
+            existing_schedules.append({
+                "faculty_id": str(fac_id),
+                "room_id": str(e.room_id),
+                "day_of_week": e.day_of_week,
+                "start_time": e.start_time,
+                "end_time": e.end_time
+            })
     
     faculties_result = await db.execute(select(Faculty.id).where(Faculty.institution_id == current_user.institution_id))
     fac_ids = [str(fid) for fid in faculties_result.scalars().all()]
@@ -133,6 +134,9 @@ async def trigger_generation(req: GenerateRequest, db: AsyncSession = Depends(ge
             "unpreferred_slots": p.unpreferred_slots
         } for p in preferences
     }
+    dept_result = await db.execute(select(Department).where(Department.id == current_user.department_id))
+    dept = dept_result.scalars().first()
+    settings = dept.settings if dept else {}
     
     try:
         loop = asyncio.get_running_loop()
@@ -144,6 +148,7 @@ async def trigger_generation(req: GenerateRequest, db: AsyncSession = Depends(ge
             section_data, 
             existing_schedules,
             pref_data,
+            settings,
             req.solver_time_limit
         )
         
@@ -180,6 +185,17 @@ async def trigger_generation(req: GenerateRequest, db: AsyncSession = Depends(ge
             message="The administrator has published a new AI-generated timetable. Please check your dashboard for updates."
         )
         db.add(notification)
+        
+        from app.models.audit import AuditLog
+        audit = AuditLog(
+            user_id=str(current_user.id),
+            user_name=f"{current_user.first_name} {current_user.last_name}",
+            user_role=getattr(current_user.role, 'value', str(current_user.role)),
+            department_name=dept.name if dept else "System",
+            action="Generated AI Timetable",
+            target_entity="Timetable"
+        )
+        db.add(audit)
             
         await db.commit()
         
@@ -342,24 +358,26 @@ async def _format_timetable(query, db, current_user):
     return result
 
 @router.get("/")
-async def get_timetable(db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
+async def get_timetable(all: bool = False, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
     from app.models.user import RoleEnum
     
     query = select(TimetableEntry).where(TimetableEntry.institution_id == current_user.institution_id).where(TimetableEntry.deleted_at == None)
     
-    if current_user.role == RoleEnum.FACULTY:
+    role_val = str(getattr(current_user.role, 'value', current_user.role))
+    if role_val == "FACULTY" and not all:
         fac_result = await db.execute(select(Faculty).where(Faculty.user_id == current_user.id))
         faculty_profile = fac_result.scalars().first()
         if faculty_profile:
             query = query.join(CourseAllocation, CourseAllocation.id == TimetableEntry.allocation_id).where(CourseAllocation.faculty_id == faculty_profile.id)
         else:
             return []
-    elif current_user.role == RoleEnum.STUDENT:
+    elif role_val == "STUDENT" and not all:
         sec_result = await db.execute(select(Section).where(Section.user_id == current_user.id))
         section_profile = sec_result.scalars().first()
         if section_profile:
             query = query.join(CourseAllocation, CourseAllocation.id == TimetableEntry.allocation_id).where(CourseAllocation.section_id == section_profile.id)
         else:
             return []
+
 
     return await _format_timetable(query, db, current_user)

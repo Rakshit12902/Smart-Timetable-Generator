@@ -24,12 +24,57 @@ def generate_timetable(
     sections: List[Dict[str, Any]],
     existing_schedules: List[Dict[str, Any]] = None,
     pref_data: Dict[str, Any] = None,
+    settings: Dict[str, Any] = None,
     solver_time_limit: float = 120.0
 ) -> List[Dict[str, Any]]:
     """
     Generates a conflict-free timetable using Google OR-Tools CP-SAT solver.
     """
     model = cp_model.CpModel()
+    
+    # 0. Override defaults with settings
+    active_timeslots = TIMESLOTS
+    if settings and 'timeSlots' in settings:
+        class_slots = [ts for ts in settings['timeSlots'] if ts.get('type') == 'Class']
+        if class_slots:
+            active_timeslots = []
+            for i, ts in enumerate(class_slots):
+                start_h, start_m = map(int, ts['start'].split(':'))
+                end_h, end_m = map(int, ts['end'].split(':'))
+                active_timeslots.append({
+                    "id": i,
+                    "start": time(start_h, start_m),
+                    "end": time(end_h, end_m)
+                })
+    
+    soft_weights = {
+        'Minimize Faculty Gaps': 10,
+        'Minimize Student Gaps': 10,
+        'Balance Daily Workload': 5,
+        'Prefer Department Rooms': 2
+    }
+    if settings and 'softConstraints' in settings:
+        for sc in settings['softConstraints']:
+            weight_val = 10 if sc['weight'] == 'High' else 5 if sc['weight'] == 'Medium' else 2
+            soft_weights[sc['name']] = weight_val
+            
+    # Parse existing schedules for cross-department continuous time overlap checking
+    def time_str_to_mins(t_str):
+        if not t_str: return 0
+        parts = str(t_str).split(':')
+        h, m = int(parts[0]), int(parts[1])
+        return h * 60 + m
+        
+    existing_faculty_schedules = collections.defaultdict(lambda: collections.defaultdict(list))
+    if existing_schedules:
+        for ext in existing_schedules:
+            f_id = ext['faculty_id']
+            day = ext['day_of_week']
+            # Safely handle if end_time wasn't passed in older payloads
+            st_mins = time_str_to_mins(ext['start_time'])
+            en_mins = time_str_to_mins(ext.get('end_time', ext['start_time'])) 
+            if en_mins == st_mins: en_mins += 60 # fallback duration
+            existing_faculty_schedules[f_id][day].append((st_mins, en_mins))
     
     # Pre-process inputs for quick lookup
     room_capacity = {r['id']: r['capacity'] for r in rooms}
@@ -43,7 +88,7 @@ def generate_timetable(
         sec_size = section_strength.get(alloc['section_id'], 0)
         
         for d, day in enumerate(DAYS):
-            for s, slot in enumerate(TIMESLOTS):
+            for s, slot in enumerate(active_timeslots):
                 for r in rooms:
                     r_cap = room_capacity[r['id']]
                     r_type = str(r.get('type', '')).lower()
@@ -82,7 +127,7 @@ def generate_timetable(
             sum(
                 x[(alloc['id'], d, s, r['id'])]
                 for d in range(len(DAYS))
-                for s in range(len(TIMESLOTS))
+                for s in range(len(active_timeslots))
                 for r in rooms
                 if (alloc['id'], d, s, r['id']) in x
             ) == weekly_hours
@@ -90,53 +135,31 @@ def generate_timetable(
         
         if is_lab and lab_block_size > 1:
             # Continuous lab block constraint
-            # Avoid crossing the lunch break (between slot 3 and 4)
             valid_start_slots = []
-            for s in range(len(TIMESLOTS)):
-                if s + lab_block_size <= len(TIMESLOTS):
-                    # Check if it crosses lunch break (s <= 3 and s + lab_block_size > 4)
-                    # Slot 3 is 12:10-13:10, Slot 4 is 14:00-15:00
+            for s in range(len(active_timeslots)):
+                if s + lab_block_size <= len(active_timeslots):
                     if s <= 3 and s + lab_block_size > 4:
                         continue
                     valid_start_slots.append(s)
             
-            # Non-start slots cannot initiate a block independently
             for d in range(len(DAYS)):
                 for r in rooms:
-                    for s in range(len(TIMESLOTS)):
+                    # Create start variables for valid start slots
+                    starts = {}
+                    for s in valid_start_slots:
                         if (alloc['id'], d, s, r['id']) in x:
-                            # A slot s is valid if it belongs to ANY valid start block
-                            valid_for_s = any(start <= s < start + lab_block_size for start in valid_start_slots)
-                            if not valid_for_s:
-                                model.Add(x[(alloc['id'], d, s, r['id'])] == 0)
-                
-                # For each valid start slot, if it's used, the next N-1 slots must also be used in the SAME room
-                for s in valid_start_slots:
-                    for r in rooms:
+                            starts[s] = model.NewBoolVar(f"start_a{alloc['id']}_d{d}_s{s}_r{r['id']}")
+                    
+                    # Tie x to the start variables
+                    for s in range(len(active_timeslots)):
                         if (alloc['id'], d, s, r['id']) in x:
-                            # We create a boolean for "this block starts here"
-                            b_start = model.NewBoolVar(f"start_a{alloc['id']}_d{d}_s{s}_r{r['id']}")
-                            # If b_start is true, all N slots are true
-                            for offset in range(lab_block_size):
-                                if (alloc['id'], d, s + offset, r['id']) in x:
-                                    model.AddImplication(b_start, x[(alloc['id'], d, s + offset, r['id'])])
-                            # If this slot is used but it's NOT part of a block starting earlier, it must start here
-                            # Actually, simpler logic:
-                            # if slot s is true AND slot s-1 is false, then slots s+1...s+N-1 must be true.
-                            prev_var = x[(alloc['id'], d, s-1, r['id'])] if s > 0 and (alloc['id'], d, s-1, r['id']) in x else None
-                            if prev_var is not None:
-                                # if x[s] and not x[s-1], then x[s+1]..
-                                start_condition = model.NewBoolVar(f"cond_a{alloc['id']}_d{d}_s{s}_r{r['id']}")
-                                model.AddBoolAnd([x[(alloc['id'], d, s, r['id'])], prev_var.Not()]).OnlyEnforceIf(start_condition)
-                                model.AddBoolOr([x[(alloc['id'], d, s, r['id'])].Not(), prev_var]).OnlyEnforceIf(start_condition.Not())
-                                
-                                for offset in range(1, lab_block_size):
-                                    if (alloc['id'], d, s + offset, r['id']) in x:
-                                        model.AddImplication(start_condition, x[(alloc['id'], d, s + offset, r['id'])])
+                            # x[s] is True iff it is covered by a valid start
+                            covering_starts = [starts[start_s] for start_s in valid_start_slots 
+                                               if start_s in starts and start_s <= s < start_s + lab_block_size]
+                            if covering_starts:
+                                model.Add(x[(alloc['id'], d, s, r['id'])] == sum(covering_starts))
                             else:
-                                for offset in range(1, lab_block_size):
-                                    if (alloc['id'], d, s + offset, r['id']) in x:
-                                        model.AddImplication(x[(alloc['id'], d, s, r['id'])], x[(alloc['id'], d, s + offset, r['id'])])
+                                model.Add(x[(alloc['id'], d, s, r['id'])] == 0)
         else:
             # Soft-ish Hard constraint for normal theory classes: avoid scheduling same subject for same section multiple times per day if weekly_hours <= 5
             max_per_day = 1 if weekly_hours <= 5 else 2
@@ -144,7 +167,7 @@ def generate_timetable(
                 model.Add(
                     sum(
                         x[(alloc['id'], d, s, r['id'])]
-                        for s in range(len(TIMESLOTS))
+                        for s in range(len(active_timeslots))
                         for r in rooms
                         if (alloc['id'], d, s, r['id']) in x
                     ) <= max_per_day
@@ -165,15 +188,37 @@ def generate_timetable(
             model.Add(
                 sum(
                     x[(a_id, d, s, r['id'])]
-                    for s in range(len(TIMESLOTS))
+                    for s in range(len(active_timeslots))
                     for a_id in alloc_ids
                     for r in rooms
                     if (a_id, d, s, r['id']) in x
                 ) <= max_daily
             )
             
+            # B0. Cross-Department Continuous Overlap Prevention
+            day_name = DAYS[d]
+            faculty_existing = existing_faculty_schedules.get(f_id, {}).get(day_name, [])
+            
+            for s, slot in enumerate(active_timeslots):
+                if faculty_existing:
+                    s_start_mins = slot['start'].hour * 60 + slot['start'].minute
+                    s_end_mins = slot['end'].hour * 60 + slot['end'].minute
+                    
+                    has_overlap = False
+                    for ex_st, ex_en in faculty_existing:
+                        if s_start_mins < ex_en and s_end_mins > ex_st:
+                            has_overlap = True
+                            break
+                            
+                    if has_overlap:
+                        # Force the boolean variable to False to prevent assignment in this slot
+                        for a_id in alloc_ids:
+                            for r in rooms:
+                                if (a_id, d, s, r['id']) in x:
+                                    model.Add(x[(a_id, d, s, r['id'])] == 0)
+            
             # B1. No overlap per slot
-            for s in range(len(TIMESLOTS)):
+            for s in range(len(active_timeslots)):
                 model.AddAtMostOne(
                     x[(a_id, d, s, r['id'])]
                     for a_id in alloc_ids
@@ -182,7 +227,7 @@ def generate_timetable(
                 )
             
             # B2. Strict Max Consecutive Hours Limit (No max_consec + 1 consecutive slots allowed)
-            for s in range(len(TIMESLOTS) - max_consec):
+            for s in range(len(active_timeslots) - max_consec):
                 model.Add(
                     sum(
                         x[(a_id, d, s + offset, r['id'])]
@@ -202,7 +247,7 @@ def generate_timetable(
                     rooms_by_building[b_name].append(r['id'])
                     
             if len(rooms_by_building) > 1:
-                for s in range(len(TIMESLOTS) - 1):
+                for s in range(len(active_timeslots) - 1):
                     for b1_name, r1_ids in rooms_by_building.items():
                         # Sum of variables for faculty in building 1 at slot s
                         sum_b1 = sum(
@@ -237,7 +282,7 @@ def generate_timetable(
     for s_id, alloc_ids in section_allocs.items():
         # C1. Section No-Overlap (prevent section from being in 2 places at once)
         for d in range(len(DAYS)):
-            for s in range(len(TIMESLOTS)):
+            for s in range(len(active_timeslots)):
                 model.AddAtMostOne(
                     x[(a_id, d, s, r['id'])]
                     for a_id in alloc_ids
@@ -255,7 +300,7 @@ def generate_timetable(
                 (a['id'], d, sl, r['id']) in x 
                 for a in theory_allocs 
                 for d in range(len(DAYS)) 
-                for sl in range(len(TIMESLOTS))
+                for sl in range(len(active_timeslots))
             )]
             
             room_indicators = {}
@@ -271,7 +316,7 @@ def generate_timetable(
                 room_vars = [x[(a['id'], d, sl, r_id)] 
                              for a in theory_allocs 
                              for d in range(len(DAYS)) 
-                             for sl in range(len(TIMESLOTS)) 
+                             for sl in range(len(active_timeslots)) 
                              if (a['id'], d, sl, r_id) in x]
                 if room_vars:
                     # If indicator is 0, sum must be 0 (meaning room is NOT used for this section's theory)
@@ -290,7 +335,7 @@ def generate_timetable(
                 # Force hard constraint if pre-assigned
                 for a in lab_allocs:
                     for d in range(len(DAYS)):
-                        for sl in range(len(TIMESLOTS)):
+                        for sl in range(len(active_timeslots)):
                             for r in rooms:
                                 key = (a['id'], d, sl, r['id'])
                                 if key in x and r['id'] != pre_lab:
@@ -307,7 +352,7 @@ def generate_timetable(
     # D. Room No-Overlap
     for r in rooms:
         for d in range(len(DAYS)):
-            for s in range(len(TIMESLOTS)):
+            for s in range(len(active_timeslots)):
                 model.AddAtMostOne(
                     x[(alloc['id'], d, s, r['id'])]
                     for alloc in allocations
@@ -319,7 +364,7 @@ def generate_timetable(
         for existing in existing_schedules:
             try:
                 d_idx = DAYS.index(existing['day_of_week'])
-                s_idx = next(i for i, slot in enumerate(TIMESLOTS) if slot['start'] == existing['start_time'])
+                s_idx = next(i for i, slot in enumerate(active_timeslots) if slot['start'] == existing['start_time'])
             except (ValueError, StopIteration):
                 continue
                 
@@ -361,7 +406,7 @@ def generate_timetable(
                 uses = []
                 for a in lab_allocs:
                     for d in range(len(DAYS)):
-                        for sl in range(len(TIMESLOTS)):
+                        for sl in range(len(active_timeslots)):
                             key = (a['id'], d, sl, r['id'])
                             if key in x:
                                 uses.append(x[key])
@@ -375,7 +420,7 @@ def generate_timetable(
         if fac_id and pref_data and fac_id in pref_data:
             pref = pref_data[fac_id]
             day_name = DAYS[d]
-            start_time_str = TIMESLOTS[s]['start'].strftime("%H:%M")
+            start_time_str = active_timeslots[s]['start'].strftime("%H:%M")
             
             # Check preferred
             for p_slot in pref.get('preferred_slots', []):
@@ -400,7 +445,7 @@ def generate_timetable(
     if status == cp_model.OPTIMAL or status == cp_model.FEASIBLE:
         for alloc in allocations:
             for d, day in enumerate(DAYS):
-                for s, slot in enumerate(TIMESLOTS):
+                for s, slot in enumerate(active_timeslots):
                     for r in rooms:
                         key = (alloc['id'], d, s, r['id'])
                         if key in x and solver.Value(x[key]):
