@@ -12,7 +12,7 @@ from app.models.user import User
 from app.api.deps import get_current_active_user
 from app.models.timetable import TimetableEntry
 from app.models.scheduling import CourseAllocation
-from app.models.core import Section, Department
+from app.models.core import Section, Department, Semester, Program
 from app.models.faculty import Faculty
 from app.models.faculty_preferences import FacultyPreference
 from app.models.infrastructure import Subject, Room
@@ -42,9 +42,16 @@ class SwapDirectRequest(BaseModel):
 
 @router.post("/generate")
 async def trigger_generation(req: GenerateRequest, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
-    # 1. Fetch data
-    
-    alloc_query = select(CourseAllocation).where(CourseAllocation.institution_id == current_user.institution_id).where(CourseAllocation.deleted_at == None)
+    # 1. Fetch allocations scoped to department / semester / section
+    alloc_query = select(CourseAllocation).where(CourseAllocation.deleted_at == None)
+    if current_user.institution_id:
+        alloc_query = alloc_query.where((CourseAllocation.institution_id == current_user.institution_id) | (CourseAllocation.institution_id == None))
+    if current_user.department_id and not req.semester_id and not req.section_id:
+        alloc_query = (
+            alloc_query.join(Semester, CourseAllocation.semester_id == Semester.id)
+            .join(Program, Semester.program_id == Program.id)
+            .where(Program.department_id == current_user.department_id)
+        )
     if req.semester_id:
         alloc_query = alloc_query.where(CourseAllocation.semester_id == req.semester_id)
     if req.section_id:
@@ -53,21 +60,36 @@ async def trigger_generation(req: GenerateRequest, db: AsyncSession = Depends(ge
     allocations_result = await db.execute(alloc_query)
     allocations = allocations_result.scalars().all()
     
-    rooms_result = await db.execute(select(Room).where(Room.institution_id == current_user.institution_id).where(Room.deleted_at == None))
-    rooms = rooms_result.scalars().all()
+    # 2. Fetch rooms with fallback to shared institution rooms
+    rooms_query = select(Room).where(Room.deleted_at == None)
+    if current_user.department_id:
+        dept_rooms_res = await db.execute(rooms_query.where(Room.department_id == current_user.department_id))
+        rooms = dept_rooms_res.scalars().all()
+        if not rooms:
+            all_rooms_res = await db.execute(rooms_query)
+            rooms = all_rooms_res.scalars().all()
+    else:
+        rooms_result = await db.execute(rooms_query)
+        rooms = rooms_result.scalars().all()
     
-    sections_result = await db.execute(select(Section).where(Section.institution_id == current_user.institution_id).where(Section.deleted_at == None))
+    sections_result = await db.execute(select(Section).where(Section.deleted_at == None))
     sections = sections_result.scalars().all()
     
     if not allocations:
-        raise HTTPException(status_code=400, detail="No course allocations found to schedule.")
+        raise HTTPException(
+            status_code=400, 
+            detail="No course allocations found to schedule. Please ensure subjects and faculty are assigned under Course Allocations before generating."
+        )
     if not rooms:
-        raise HTTPException(status_code=400, detail="No rooms available to host classes.")
+        raise HTTPException(
+            status_code=400, 
+            detail="No rooms available in the institution to host classes. Please configure rooms under Infrastructure."
+        )
         
     # Serialize for engine
     alloc_data = []
     for a in allocations:
-        subject_result = await db.execute(select(Subject).where(Subject.institution_id == current_user.institution_id).where(Subject.id == a.subject_id))
+        subject_result = await db.execute(select(Subject).where(Subject.id == a.subject_id))
         subject = subject_result.scalars().first()
         if subject:
             is_lab = bool(subject.type.lower() in ['practical', 'lab', 'laboratory'] or subject.practical_hours > 0)
@@ -102,10 +124,8 @@ async def trigger_generation(req: GenerateRequest, db: AsyncSession = Depends(ge
         stmt = (
             select(TimetableEntry, CourseAllocation.faculty_id, CourseAllocation.section_id)
             .join(CourseAllocation, TimetableEntry.allocation_id == CourseAllocation.id)
-            .where(TimetableEntry.institution_id == current_user.institution_id)
             .where(TimetableEntry.deleted_at == None)
         )
-        
         if req.semester_id:
             stmt = stmt.where(TimetableEntry.semester_id != req.semester_id)
             
@@ -154,16 +174,14 @@ async def trigger_generation(req: GenerateRequest, db: AsyncSession = Depends(ge
         
         # Clear existing timetable for this scope
         if req.section_id:
-            # To delete by section_id, we must find which entries correspond to the section
-            # by joining CourseAllocation or querying allocations first
             del_allocs = await db.execute(select(CourseAllocation.id).where(CourseAllocation.section_id == req.section_id))
             del_alloc_ids = del_allocs.scalars().all()
             if del_alloc_ids:
                 await db.execute(delete(TimetableEntry).where(TimetableEntry.allocation_id.in_(del_alloc_ids)))
         elif req.semester_id:
-            await db.execute(delete(TimetableEntry).where(TimetableEntry.institution_id == current_user.institution_id).where(TimetableEntry.semester_id == req.semester_id))
+            await db.execute(delete(TimetableEntry).where(TimetableEntry.semester_id == req.semester_id))
         else:
-            del_q = delete(TimetableEntry).where(TimetableEntry.institution_id == current_user.institution_id)
+            del_q = delete(TimetableEntry)
             if current_user.department_id:
                 dept_allocs = await db.execute(
                     select(CourseAllocation.id)
@@ -174,6 +192,8 @@ async def trigger_generation(req: GenerateRequest, db: AsyncSession = Depends(ge
                 alloc_ids = dept_allocs.scalars().all()
                 if alloc_ids:
                     del_q = del_q.where(TimetableEntry.allocation_id.in_(alloc_ids))
+            elif current_user.institution_id:
+                del_q = del_q.where(TimetableEntry.institution_id == current_user.institution_id)
             await db.execute(del_q)
         
         # Save new entries
@@ -245,7 +265,7 @@ async def validate_timetable_move(req: MoveValidateRequest, db: AsyncSession = D
 @router.put("/move")
 async def move_timetable_entry(req: MoveValidateRequest, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
     try:
-        entry_query = await db.execute(select(TimetableEntry).where(TimetableEntry.institution_id == current_user.institution_id).where(TimetableEntry.id == uuid.UUID(req.entry_id)))
+        entry_query = await db.execute(select(TimetableEntry).where(TimetableEntry.id == uuid.UUID(req.entry_id)))
         entry = entry_query.scalars().first()
         if not entry:
             raise HTTPException(status_code=404, detail="Entry not found")
@@ -264,10 +284,10 @@ async def move_timetable_entry(req: MoveValidateRequest, db: AsyncSession = Depe
 @router.put("/swap-direct")
 async def swap_direct(req: SwapDirectRequest, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
     try:
-        source_query = await db.execute(select(TimetableEntry).where(TimetableEntry.institution_id == current_user.institution_id).where(TimetableEntry.id == uuid.UUID(req.source_entry_id)))
+        source_query = await db.execute(select(TimetableEntry).where(TimetableEntry.id == uuid.UUID(req.source_entry_id)))
         source_entry = source_query.scalars().first()
         
-        target_query = await db.execute(select(TimetableEntry).where(TimetableEntry.institution_id == current_user.institution_id).where(TimetableEntry.id == uuid.UUID(req.target_entry_id)))
+        target_query = await db.execute(select(TimetableEntry).where(TimetableEntry.id == uuid.UUID(req.target_entry_id)))
         target_entry = target_query.scalars().first()
         
         if not source_entry or not target_entry:
@@ -319,12 +339,12 @@ async def swap_direct(req: SwapDirectRequest, db: AsyncSession = Depends(get_db)
 async def get_faculty_timetable(faculty_id: UUID, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
     role_val = str(getattr(current_user.role, 'value', current_user.role))
     if role_val == "FACULTY":
-        fac_res = await db.execute(select(Faculty).where(Faculty.id == faculty_id).where(Faculty.institution_id == current_user.institution_id).where(Faculty.deleted_at == None))
+        fac_res = await db.execute(select(Faculty).where(Faculty.id == faculty_id).where(Faculty.deleted_at == None))
         if not fac_res.scalars().first():
             raise HTTPException(status_code=404, detail="Faculty not found in institution")
 
     query = select(TimetableEntry).join(CourseAllocation, CourseAllocation.id == TimetableEntry.allocation_id)\
-        .where(TimetableEntry.institution_id == current_user.institution_id, TimetableEntry.deleted_at == None, CourseAllocation.faculty_id == faculty_id)
+        .where(TimetableEntry.deleted_at == None, CourseAllocation.faculty_id == faculty_id)
     return await _format_timetable(query, db, current_user)
 
 @router.get("/section/{section_id}")
@@ -337,12 +357,12 @@ async def get_section_timetable(section_id: UUID, db: AsyncSession = Depends(get
             raise HTTPException(status_code=403, detail="Not authorized to view other section timetables")
 
     query = select(TimetableEntry).join(CourseAllocation, CourseAllocation.id == TimetableEntry.allocation_id)\
-        .where(TimetableEntry.institution_id == current_user.institution_id, TimetableEntry.deleted_at == None, CourseAllocation.section_id == section_id)
+        .where(TimetableEntry.deleted_at == None, CourseAllocation.section_id == section_id)
     return await _format_timetable(query, db, current_user)
 
 @router.get("/room/{room_id}")
 async def get_room_timetable(room_id: UUID, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
-    query = select(TimetableEntry).where(TimetableEntry.institution_id == current_user.institution_id, TimetableEntry.deleted_at == None, TimetableEntry.room_id == room_id)
+    query = select(TimetableEntry).where(TimetableEntry.deleted_at == None, TimetableEntry.room_id == room_id)
     return await _format_timetable(query, db, current_user)
 
 async def _format_timetable(query, db, current_user):
@@ -410,9 +430,7 @@ async def _format_timetable(query, db, current_user):
 
 @router.get("/")
 async def get_timetable(all: bool = False, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
-    from app.models.core import Semester, Program
-    
-    query = select(TimetableEntry).where(TimetableEntry.institution_id == current_user.institution_id).where(TimetableEntry.deleted_at == None)
+    query = select(TimetableEntry).where(TimetableEntry.deleted_at == None)
     
     role_val = str(getattr(current_user.role, 'value', current_user.role))
     if role_val == "FACULTY" and not all:

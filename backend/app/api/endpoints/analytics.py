@@ -216,6 +216,45 @@ async def get_audit_logs(db: AsyncSession = Depends(get_db), current_user: User 
         })
     return response
 
+@router.delete("/audit-logs/{log_id}")
+async def delete_audit_log(log_id: int, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
+    role_val = str(getattr(current_user.role, 'value', current_user.role))
+    if role_val not in ["SUPER_ADMIN", "ADMIN", "DEPT_ADMIN"]:
+        raise HTTPException(status_code=403, detail="Not authorized")
+        
+    result = await db.execute(select(AuditLog).where(AuditLog.id == log_id))
+    log_item = result.scalars().first()
+    if not log_item:
+        raise HTTPException(status_code=404, detail="Audit log not found")
+        
+    await db.delete(log_item)
+    await db.commit()
+    return {"message": "Audit log deleted successfully"}
+
+@router.delete("/audit-logs")
+async def clear_all_audit_logs(db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
+    role_val = str(getattr(current_user.role, 'value', current_user.role))
+    if role_val not in ["SUPER_ADMIN", "ADMIN", "DEPT_ADMIN"]:
+        raise HTTPException(status_code=403, detail="Not authorized")
+        
+    from sqlalchemy import delete
+    q = delete(AuditLog)
+    if role_val in ["ADMIN", "DEPT_ADMIN"] and current_user.department_id:
+        # Dept admin can only clear their department's logs
+        from app.models.core import Department
+        d_res = await db.execute(select(Department.name).where(Department.id == current_user.department_id))
+        d_name = d_res.scalar()
+        if d_name:
+            q = q.where(AuditLog.department_name == d_name)
+    elif role_val == "SUPER_ADMIN":
+        # Super admin can clear all logs for institution
+        if current_user.institution_id:
+            q = q.where((AuditLog.institution_id == current_user.institution_id) | (AuditLog.institution_id == None))
+            
+    await db.execute(q)
+    await db.commit()
+    return {"message": "Audit logs cleared successfully"}
+
 @router.get("/admin/stats")
 async def get_admin_stats(db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
     role_val = getattr(current_user.role, 'value', current_user.role)

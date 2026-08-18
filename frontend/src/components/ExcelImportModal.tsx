@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Upload, X, FileSpreadsheet, Download, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { fetchApi, downloadSampleExcel } from '../api';
+import { useAuthStore } from '../store/authStore';
 
 interface ExcelImportModalProps {
   isOpen: boolean;
@@ -10,6 +11,7 @@ interface ExcelImportModalProps {
 }
 
 export default function ExcelImportModal({ isOpen, onClose, entityName, onSuccess }: ExcelImportModalProps) {
+  const { contextId } = useAuthStore();
   const [file, setFile] = useState<File | null>(null);
   const [mode, setMode] = useState<'replace' | 'upsert'>('upsert');
   const [loading, setLoading] = useState(false);
@@ -51,14 +53,18 @@ export default function ExcelImportModal({ isOpen, onClose, entityName, onSucces
       const entitySummary = data.summary[entityName];
       setResult(entitySummary);
       
-      // Store in localStorage for dashboard indicator
-      localStorage.setItem('lastImportResult', JSON.stringify({
+      // Store in localStorage for dashboard indicator (scoped to active department)
+      const storageKey = contextId ? `lastImportResult_${contextId}` : 'lastImportResult';
+      localStorage.setItem(storageKey, JSON.stringify({
         entity: entityName,
+        departmentId: contextId,
         inserted: entitySummary.inserted || 0,
         updated: entitySummary.updated || 0,
         errors: entitySummary.errors || [],
         timestamp: new Date().toISOString()
       }));
+      // Clear legacy unscoped key so it never leaks
+      localStorage.removeItem('lastImportResult');
       
       onSuccess();
     } catch (err: any) {

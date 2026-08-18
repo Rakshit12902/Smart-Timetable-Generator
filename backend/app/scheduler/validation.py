@@ -20,6 +20,9 @@ async def validate_move(
     """
     Validates if moving a timetable entry to a new slot/room introduces any conflicts.
     Returns a list of error messages. If empty, the move is valid.
+
+    Room conflicts only fire when TWO DIFFERENT SECTIONS try to use the same room
+    at the same time. A section moving within its own room is always allowed.
     """
     conflicts = []
     
@@ -49,24 +52,18 @@ async def validate_move(
     subject_query = await db.execute(select(Subject).where(Subject.id == alloc.subject_id))
     subject = subject_query.scalars().first()
     
-    # 3. Check Room Capacity & Home Room constraints
+    # 3. Check Room Capacity only (Home Room constraint removed — AI scheduler assigns
+    #    rooms dynamically; forcing home_room_id would block all valid moves)
     is_lab = bool(subject and (subject.type in ['Practical', 'Lab'] or getattr(subject, 'weekly_lab_hours', 0) > 0))
     if section:
-        if new_room.capacity < section.student_strength:
-            required_capacity = min(section.student_strength, 30) if is_lab else section.student_strength
-            if new_room.capacity < required_capacity:
-                conflicts.append(f"Room capacity ({new_room.capacity}) is less than required ({required_capacity}).")
-                
-        if is_lab and section.home_lab_room_id and str(section.home_lab_room_id) != new_room_id:
-            conflicts.append(f"Move violates Home Lab Room constraint. This section must use lab room {section.home_lab_room_id}.")
-        elif not is_lab and section.home_room_id and str(section.home_room_id) != new_room_id:
-            conflicts.append(f"Move violates Home Room constraint. This section must use room {section.home_room_id}.")
+        required_capacity = min(section.student_strength, 30) if is_lab else section.student_strength
+        if new_room.capacity < required_capacity:
+            conflicts.append(f"Room capacity ({new_room.capacity}) is less than required ({required_capacity}) for this section.")
 
     from datetime import datetime
     parsed_start_time = datetime.strptime(new_start_time, "%H:%M").time()
     
-    # 4. Check Overlaps
-    # Fetch all entries for the new day (excluding the current entry)
+    # 4. Check Overlaps — fetch all entries for the new day (excluding the current entry being moved)
     day_overlap_query = await db.execute(
         select(TimetableEntry).where(
             and_(
@@ -82,25 +79,31 @@ async def validate_move(
     if ignore_entry_id:
         day_entries = [e for e in day_entries if str(e.id) != ignore_entry_id]
         
-    # Filter by time in Python to avoid SQLite time formatting quirks
+    # Filter by time slot in Python to avoid SQLite time formatting quirks
     overlapping_entries = [e for e in day_entries if e.start_time.strftime("%H:%M") == new_start_time]
     
-    # Check Room Overlap
     for overlap in overlapping_entries:
-        if str(overlap.room_id) == new_room_id:
-            conflicts.append(f"Room {new_room.room_number if new_room else 'target'} is already booked for this slot.")
-            
-        # For faculty and section overlaps, we need the allocation of the overlapping entry
+        # Fetch the allocation for the overlapping entry so we can check section/faculty
         overlap_alloc_query = await db.execute(select(CourseAllocation).where(CourseAllocation.id == overlap.allocation_id))
         overlap_alloc = overlap_alloc_query.scalars().first()
+
+        # --- Room Conflict ---
+        # A room conflict ONLY occurs when a DIFFERENT section is using the same room
+        # at the same time. Same section sharing its own room across time slots is fine.
+        if str(overlap.room_id) == new_room_id:
+            if not overlap_alloc or str(overlap_alloc.section_id) != str(alloc.section_id):
+                room_label = new_room.room_number if new_room else new_room_id
+                conflicts.append(f"Room {room_label} is already booked by another section in this slot.")
         
         if overlap_alloc:
-            # Check Faculty Overlap
+            # --- Faculty Conflict ---
+            # Faculty cannot teach two classes at the same time
             if overlap_alloc.faculty_id == alloc.faculty_id:
-                conflicts.append("The faculty member is already teaching another class during this slot.")
+                conflicts.append("This faculty member is already teaching another class during this slot.")
             
-            # Check Section Overlap
+            # --- Section Conflict ---
+            # A section cannot have two classes running simultaneously
             if overlap_alloc.section_id == alloc.section_id:
-                conflicts.append("The section already has another class during this slot.")
+                conflicts.append("This section already has another class scheduled in this slot.")
                 
     return conflicts

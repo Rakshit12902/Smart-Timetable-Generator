@@ -47,3 +47,30 @@ async def mark_as_read(notification_id: str, db: AsyncSession = Depends(get_db),
         notification.is_read = True
         await db.commit()
     return {"status": "success"}
+
+@router.post("/read-all")
+async def mark_all_as_read(db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
+    from sqlalchemy import update
+    await db.execute(update(Notification).values(is_read=True))
+    await db.commit()
+    return {"status": "success", "message": "All notifications marked as read"}
+
+@router.delete("/{notification_id}")
+async def delete_notification(notification_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
+    result = await db.execute(select(Notification).where(Notification.id == uuid.UUID(notification_id)))
+    notification = result.scalars().first()
+    if notification:
+        await db.delete(notification)
+        await db.commit()
+    return {"status": "success", "message": "Notification deleted"}
+
+@router.delete("/")
+@router.delete("/clear/{recipient_id}")
+async def clear_all_notifications(recipient_id: str = "All", db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
+    from sqlalchemy import delete
+    if recipient_id and recipient_id != "All":
+        await db.execute(delete(Notification).where((Notification.recipient_id == recipient_id) | (Notification.recipient_id == "All")))
+    else:
+        await db.execute(delete(Notification))
+    await db.commit()
+    return {"status": "success", "message": "All notifications cleared"}

@@ -190,7 +190,8 @@ export default function Timetable() {
       setSuccess(`Success! Generated ${result.entries_created} timetable slots.`);
       await loadTimetable();
     } catch (err: any) {
-      setError(err.message || "Failed to generate timetable. Check constraints.");
+      const msg = (err.message || "Failed to generate timetable. Check constraints.").replace(/^API call failed:\s*/i, '');
+      setError(msg);
     } finally {
       setIsGenerating(false);
     }

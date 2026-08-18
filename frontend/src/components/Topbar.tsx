@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Bell, Menu, CheckCircle2 } from 'lucide-react';
+import { Bell, Menu, CheckCircle2, Trash2, CheckCheck } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { fetchApi } from '../api';
 import { useNavigate } from 'react-router-dom';
@@ -19,7 +19,7 @@ export default function Topbar() {
     try {
       const recipientId = role === 'Admin' ? 'Admin' : contextId || role;
       const data = await fetchApi(`/notifications/${recipientId}`);
-      setNotifications(data);
+      setNotifications(Array.isArray(data) ? data : []);
     } catch (err) {
       console.error("Failed to load notifications", err);
     }
@@ -52,6 +52,35 @@ export default function Topbar() {
     }
   };
 
+  const markAllAsRead = async () => {
+    try {
+      await fetchApi('/notifications/read-all', { method: 'POST' });
+      setNotifications(notifications.map(n => ({ ...n, is_read: true })));
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const deleteNotification = async (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    try {
+      await fetchApi(`/notifications/${id}`, { method: 'DELETE' });
+      setNotifications(prev => prev.filter(n => n.id !== id));
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const clearAllNotifications = async () => {
+    try {
+      const recipientId = role === 'Admin' ? 'Admin' : contextId || role || 'All';
+      await fetchApi(`/notifications/clear/${recipientId}`, { method: 'DELETE' });
+      setNotifications([]);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
   return (
     <header className="h-16 bg-surface-container-lowest/80 backdrop-blur-md border-b border-outline-variant/30 flex items-center justify-between px-4 sm:px-6 sticky top-0 z-10 transition-all duration-300">
       <div className="flex items-center gap-4 flex-1">
@@ -75,30 +104,92 @@ export default function Topbar() {
         
         {/* Notifications Dropdown */}
         {showNotifications && (
-          <div className="absolute top-12 right-0 w-80 max-h-96 overflow-y-auto bg-surface-container-lowest border border-outline-variant/30 rounded-2xl shadow-lg z-50">
-            <div className="p-4 border-b border-outline-variant/30 sticky top-0 bg-surface-container-lowest/90 backdrop-blur-sm">
-              <h3 className="font-semibold text-on-surface">Notifications</h3>
+          <div className="absolute top-12 right-0 w-80 sm:w-96 max-h-[480px] overflow-hidden flex flex-col bg-surface-container-lowest border border-outline-variant/30 rounded-2xl shadow-2xl z-50 animate-in fade-in zoom-in-95 duration-200">
+            {/* Header */}
+            <div className="p-4 border-b border-outline-variant/30 bg-surface-container-lowest/95 backdrop-blur-sm flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2">
+                <h3 className="font-bold text-sm text-on-surface">Notifications</h3>
+                {unreadCount > 0 && (
+                  <span className="px-2 py-0.5 text-[10px] font-black bg-primary text-on-primary rounded-full tracking-wide">
+                    {unreadCount} NEW
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                {notifications.length > 0 && (
+                  <>
+                    <button 
+                      onClick={markAllAsRead} 
+                      className="px-2 py-1 text-xs text-primary hover:bg-primary/10 rounded-lg font-semibold flex items-center gap-1 transition-colors"
+                      title="Mark all as read"
+                    >
+                      <CheckCheck className="w-3.5 h-3.5" /> Read all
+                    </button>
+                    <button 
+                      onClick={clearAllNotifications} 
+                      className="px-2 py-1 text-xs text-error hover:bg-error-container/20 rounded-lg font-semibold flex items-center gap-1 transition-colors"
+                      title="Clear all notifications"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" /> Clear
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
-            <div className="p-2">
+
+            {/* Notifications List */}
+            <div className="p-3 overflow-y-auto divide-y divide-outline-variant/10 space-y-1">
               {notifications.length === 0 ? (
-                <div className="p-4 text-center text-sm text-on-surface-variant">
-                  No notifications yet.
+                <div className="py-12 px-4 text-center flex flex-col items-center justify-center text-on-surface-variant">
+                  <div className="w-12 h-12 rounded-full bg-surface-container flex items-center justify-center mb-3 text-outline">
+                    <Bell className="w-6 h-6" />
+                  </div>
+                  <p className="font-bold text-sm text-on-surface">All caught up!</p>
+                  <p className="text-xs text-on-surface-variant mt-1">No new announcements or schedule alerts.</p>
                 </div>
               ) : (
                 notifications.map(n => (
                   <div 
                     key={n.id} 
                     onClick={() => markAsRead(n.id)}
-                    className={`p-3 rounded-xl mb-1 cursor-pointer transition-colors ${n.is_read ? 'opacity-60 hover:bg-surface-container-low' : 'bg-primary/5 hover:bg-primary/10 border border-primary/10'}`}
+                    className={`p-3.5 rounded-xl transition-all relative group cursor-pointer ${
+                      n.is_read 
+                        ? 'opacity-70 hover:opacity-100 hover:bg-surface-container-low' 
+                        : 'bg-primary/5 hover:bg-primary/10 border border-primary/20 shadow-xs'
+                    }`}
                   >
-                    <div className="flex justify-between items-start mb-1">
-                      <p className={`text-sm ${n.is_read ? 'font-medium' : 'font-bold'} text-on-surface`}>{n.title}</p>
-                      {n.is_read && <CheckCircle2 className="w-4 h-4 text-primary opacity-50" />}
+                    <div className="flex items-start justify-between gap-2 pr-6">
+                      <div className="flex items-center gap-2">
+                        {!n.is_read && (
+                          <span className="w-2 h-2 rounded-full bg-primary shrink-0 animate-pulse"></span>
+                        )}
+                        <p className={`text-xs ${n.is_read ? 'font-semibold' : 'font-black'} text-on-surface`}>
+                          {n.title}
+                        </p>
+                      </div>
                     </div>
-                    <p className="text-xs text-on-surface-variant">{n.message}</p>
-                    <p className="text-[10px] text-outline mt-2">
-                      {new Date(n.created_at).toLocaleString([], {month: 'short', day: 'numeric', hour: '2-digit', minute:'2-digit'})}
+                    <p className="text-xs text-on-surface-variant mt-1.5 leading-relaxed pl-4">
+                      {n.message}
                     </p>
+                    <div className="flex justify-between items-center mt-2.5 pl-4">
+                      <p className="text-[10px] text-outline font-medium">
+                        {n.created_at ? new Date(n.created_at).toLocaleString([], {month: 'short', day: 'numeric', hour: '2-digit', minute:'2-digit'}) : 'Just now'}
+                      </p>
+                      {n.is_read && (
+                        <span className="flex items-center gap-1 text-[10px] text-primary/70 font-semibold">
+                          <CheckCircle2 className="w-3 h-3" /> Read
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Quick Delete Single Notification Button */}
+                    <button
+                      onClick={(e) => deleteNotification(n.id, e)}
+                      className="absolute top-3 right-3 p-1.5 text-outline hover:text-error hover:bg-error-container/30 rounded-lg transition-all opacity-0 group-hover:opacity-100"
+                      title="Delete notification"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 ))
               )}

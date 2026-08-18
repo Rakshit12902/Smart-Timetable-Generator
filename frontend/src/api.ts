@@ -20,11 +20,19 @@ export async function fetchApi(endpoint: string, options: RequestInit = {}) {
 
   const response = await fetch(url, { ...options, headers });
   
-  if (!response.ok) {
+    if (!response.ok) {
     let errorDetail = response.statusText;
     try {
       const errorData = await response.json();
-      errorDetail = errorData.detail || errorDetail;
+      if (typeof errorData.detail === 'string') {
+        errorDetail = errorData.detail;
+      } else if (Array.isArray(errorData.detail)) {
+        errorDetail = errorData.detail
+          .map((d: any) => (typeof d === 'string' ? d : d.msg || `${d.loc?.join('.')}: ${d.msg}` || JSON.stringify(d)))
+          .join(', ');
+      } else if (errorData.detail) {
+        errorDetail = JSON.stringify(errorData.detail);
+      }
     } catch (e) {
       // Ignore JSON parse errors
     }

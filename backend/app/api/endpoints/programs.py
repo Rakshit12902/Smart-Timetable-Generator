@@ -25,7 +25,11 @@ async def read_programs(skip: int = 0, limit: int = 100, db: AsyncSession = Depe
 
 @router.post("/", response_model=ProgramResponse)
 async def create_program(program: ProgramCreate, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
-    db_program = Program(**program.model_dump(exclude={'institution_id'}), institution_id=current_user.institution_id)
+    data = program.model_dump(exclude={'institution_id'})
+    data['institution_id'] = current_user.institution_id
+    if current_user.department_id:
+        data['department_id'] = current_user.department_id
+    db_program = Program(**data)
     db.add(db_program)
     await db.commit()
     await db.refresh(db_program)

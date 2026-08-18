@@ -8,7 +8,7 @@ class DepartmentBase(BaseModel):
     code: str
     hod: Optional[str] = None
     settings: Optional[dict] = None
-    institution_id: UUID
+    institution_id: Optional[UUID] = None
 
 class DepartmentCreate(DepartmentBase):
     hod_name: Optional[str] = None
@@ -16,8 +16,9 @@ class DepartmentCreate(DepartmentBase):
 class DepartmentResponse(DepartmentBase):
     id: UUID
     hod_name: Optional[str] = None
-    created_at: datetime
-    updated_at: datetime
+    institution_id: Optional[UUID] = None
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -27,14 +28,15 @@ class ProgramBase(BaseModel):
     department_id: Optional[UUID] = None
     duration_years: int = 4
     total_semesters: int = 8
-    institution_id: UUID
+    institution_id: Optional[UUID] = None
 
 class ProgramCreate(ProgramBase):
     pass
 
 class ProgramResponse(ProgramBase):
     id: UUID
-    created_at: datetime
-    updated_at: datetime
+    institution_id: Optional[UUID] = None
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
 
     model_config = ConfigDict(from_attributes=True)

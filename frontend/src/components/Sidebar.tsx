@@ -174,7 +174,7 @@ export default function Sidebar() {
           <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${role === 'SuperAdmin' ? 'bg-amber-500/20 text-amber-500' : 'bg-primary-container text-on-primary-container'}`}>
             {role === 'SuperAdmin' ? <Crown className="w-4 h-4" /> : (
               <span className="font-medium text-sm">
-                {role === 'Admin' ? 'A' : role === 'Faculty' ? 'F' : (role ? role.charAt(0) : '?')}
+                {role === 'Admin' ? 'A' : role === 'Faculty' ? 'F' : 'U'}
               </span>
             )}
           </div>

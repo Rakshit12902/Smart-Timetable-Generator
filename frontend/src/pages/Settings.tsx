@@ -4,12 +4,8 @@ import { useAuthStore } from '../store/authStore';
 import { fetchApi } from '../api';
 import SuperAdminSettings from './SuperAdminSettings';
 
-export default function Settings() {
+function StandardSettings() {
   const { role, contextName, user } = useAuthStore();
-  
-  if (role === 'SuperAdmin') {
-    return <SuperAdminSettings />;
-  }
   
   // Persisted state using localStorage
   const [solverTime, setSolverTime] = useState(() => parseInt(localStorage.getItem('solverTime') || '120'));
@@ -246,4 +242,12 @@ export default function Settings() {
       </div>
     </div>
   );
+}
+
+export default function Settings() {
+  const { role } = useAuthStore();
+  if (role === 'SuperAdmin') {
+    return <SuperAdminSettings />;
+  }
+  return <StandardSettings />;
 }

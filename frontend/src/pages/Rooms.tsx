@@ -20,6 +20,7 @@ export default function Rooms() {
   const [newType, setNewType] = useState('Theory');
   const [newDeptId, setNewDeptId] = useState('');
   const [newHasProjector, setNewHasProjector] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -49,6 +50,7 @@ export default function Rooms() {
 
   const handleCreateOrUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
     try {
       const payload: any = {
         room_number: newRoomNumber,
@@ -56,10 +58,8 @@ export default function Rooms() {
         type: newType,
         department_id: newDeptId || null,
         has_projector: newHasProjector,
-        has_smart_board: false,
-        building_id: DEFAULT_BUILDING_ID
+        has_smart_board: false
       };
-
 
       if (editingId) {
         await fetchApi(`/rooms/${editingId}`, { method: 'PUT', body: JSON.stringify(payload) });
@@ -70,7 +70,9 @@ export default function Rooms() {
       setIsModalOpen(false);
       resetForm();
       loadRooms();
-    } catch (err) {
+    } catch (err: any) {
+      const msg = (err.message || 'Failed to save room').replace(/^API call failed:\s*/i, '');
+      setFormError(msg);
       console.error(err);
     }
   };
@@ -86,6 +88,7 @@ export default function Rooms() {
   };
 
   const openEdit = (room: any) => {
+    setFormError(null);
     setEditingId(room.id);
     setNewRoomNumber(room.room_number);
     setNewCapacity(room.capacity.toString());
@@ -96,6 +99,7 @@ export default function Rooms() {
   };
 
   const resetForm = () => {
+    setFormError(null);
     setEditingId(null);
     setNewRoomNumber('');
     setNewCapacity('30');
@@ -348,6 +352,11 @@ export default function Rooms() {
 
       <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title={editingId ? "Edit Room" : "Add New Room"}>
         <form onSubmit={handleCreateOrUpdate} className="space-y-4">
+          {formError && (
+            <div className="p-3 bg-error/10 border border-error/20 rounded-xl text-error text-xs font-medium">
+              {formError}
+            </div>
+          )}
           <div>
             <label className="block text-sm font-medium text-on-surface">Room Number</label>
             <input 

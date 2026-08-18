@@ -512,7 +512,19 @@ async def update_profile(req: ProfileUpdateRequest, db: AsyncSession = Depends(g
     current_user.last_name = req.last_name
     current_user.email = req.email
     await db.commit()
-    return {"message": "Profile updated successfully"}
+    await db.refresh(current_user)
+    return {
+        "message": "Profile updated successfully",
+        "user": {
+            "id": str(current_user.id),
+            "email": current_user.email,
+            "first_name": current_user.first_name,
+            "last_name": current_user.last_name,
+            "firstName": current_user.first_name,
+            "lastName": current_user.last_name,
+            "role": getattr(current_user.role, 'value', str(current_user.role))
+        }
+    }
 
 @router.put("/me/password")
 async def update_password(req: PasswordUpdateRequest, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):

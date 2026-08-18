@@ -12,8 +12,8 @@ class FacultyBase(BaseModel):
     specialization: Optional[str] = None
     min_weekly_hours: int = 0
     max_weekly_hours: int = 40
-    institution_id: UUID
-    department_id: UUID
+    institution_id: Optional[UUID] = None
+    department_id: Optional[UUID] = None
     user_id: Optional[UUID] = None
     subject_ids: List[UUID] = []
 
@@ -22,6 +22,8 @@ class FacultyCreate(FacultyBase):
 
 class FacultyResponse(FacultyBase):
     id: UUID
-    created_at: datetime
-    updated_at: datetime
+    institution_id: Optional[UUID] = None
+    department_id: Optional[UUID] = None
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
     model_config = ConfigDict(from_attributes=True)

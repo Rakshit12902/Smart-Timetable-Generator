@@ -4,7 +4,7 @@ from uuid import UUID
 from datetime import date, datetime
 
 class SemesterBase(BaseModel):
-    institution_id: UUID
+    institution_id: Optional[UUID] = None
     program_id: UUID
     semester_number: int
     type: Optional[str] = "Odd"
@@ -16,13 +16,14 @@ class SemesterCreate(SemesterBase):
 
 class SemesterResponse(SemesterBase):
     id: UUID
-    created_at: datetime
-    updated_at: datetime
+    institution_id: Optional[UUID] = None
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
     
     model_config = ConfigDict(from_attributes=True)
 
 class SectionBase(BaseModel):
-    institution_id: UUID
+    institution_id: Optional[UUID] = None
     semester_id: UUID
     name: str
     student_strength: int = 60
@@ -34,7 +35,8 @@ class SectionCreate(SectionBase):
 
 class SectionResponse(SectionBase):
     id: UUID
-    created_at: datetime
-    updated_at: datetime
+    institution_id: Optional[UUID] = None
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
     
     model_config = ConfigDict(from_attributes=True)

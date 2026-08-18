@@ -127,14 +127,15 @@ async def import_excel(
                 if not code or code == 'None':
                     continue
 
-                # Resolve department for this row
+                # Resolve department for this row: Dept Admins ALWAYS import into their own dept
                 prog_dept_id = current_user.department_id
-                dept_code_val = str(row.get('department_code', ''))
-                if dept_code_val and dept_code_val != 'None':
-                    d_res = await db.execute(select(Department).where(Department.institution_id == institution_id, Department.code == dept_code_val))
-                    d_obj = d_res.scalars().first()
-                    if d_obj:
-                        prog_dept_id = d_obj.id
+                if not prog_dept_id:
+                    dept_code_val = str(row.get('department_code', ''))
+                    if dept_code_val and dept_code_val != 'None':
+                        d_res = await db.execute(select(Department).where(Department.institution_id == institution_id, or_(Department.code == dept_code_val, Department.name == dept_code_val)))
+                        d_obj = d_res.scalars().first()
+                        if d_obj:
+                            prog_dept_id = d_obj.id
 
                 # Duplicate check scoped to department + institution
                 q = select(Program).where(Program.institution_id == institution_id, Program.code == code)
@@ -178,7 +179,10 @@ async def import_excel(
                 if not prog_code or prog_code == 'None':
                     continue
                     
-                res = await db.execute(select(Program).where(Program.institution_id == institution_id, Program.code == prog_code))
+                p_query = select(Program).where(Program.institution_id == institution_id, Program.code == prog_code)
+                if current_user.department_id:
+                    p_query = p_query.where(Program.department_id == current_user.department_id)
+                res = await db.execute(p_query)
                 prog = res.scalars().first()
                 if not prog:
                     summary["Semesters"]["errors"].append(f"Row {idx+2}: Program {prog_code} not found")
@@ -219,8 +223,8 @@ async def import_excel(
                     continue
                     
                 dept_id = current_user.department_id
-                if dept_code and dept_code != 'None':
-                    res = await db.execute(select(Department).where(Department.institution_id == institution_id, Department.code == dept_code))
+                if not dept_id and dept_code and dept_code != 'None':
+                    res = await db.execute(select(Department).where(Department.institution_id == institution_id, or_(Department.code == dept_code, Department.name == dept_code)))
                     d = res.scalars().first()
                     if d:
                         dept_id = d.id
@@ -231,12 +235,18 @@ async def import_excel(
 
                 prog_id = None
                 if prog_code and prog_code != 'None':
-                    p_res = await db.execute(select(Program).where(Program.institution_id == institution_id, Program.code == prog_code))
+                    p_query = select(Program).where(Program.institution_id == institution_id, Program.code == prog_code)
+                    if dept_id:
+                        p_query = p_query.where(Program.department_id == dept_id)
+                    p_res = await db.execute(p_query)
                     p_obj = p_res.scalars().first()
                     if p_obj:
                         prog_id = p_obj.id
 
-                res = await db.execute(select(Subject).where(Subject.institution_id == institution_id, Subject.code == code))
+                q_sub = select(Subject).where(Subject.institution_id == institution_id, Subject.code == code)
+                if dept_id:
+                    q_sub = q_sub.where(Subject.department_id == dept_id)
+                res = await db.execute(q_sub)
                 existing = res.scalars().first()
                 
                 if existing:
@@ -294,7 +304,10 @@ async def import_excel(
                 except (ValueError, TypeError):
                     strength = 60
 
-                res = await db.execute(select(Program).where(Program.institution_id == institution_id, Program.code == prog_code))
+                p_query = select(Program).where(Program.institution_id == institution_id, Program.code == prog_code)
+                if current_user.department_id:
+                    p_query = p_query.where(Program.department_id == current_user.department_id)
+                res = await db.execute(p_query)
                 prog = res.scalars().first()
                 if not prog:
                     summary["Sections"]["errors"].append(f"Row {idx+2}: Program '{prog_code}' not found in database")
@@ -362,8 +375,8 @@ async def import_excel(
                     continue
 
                 dept_id = current_user.department_id
-                if dept_code and dept_code != 'None':
-                    res = await db.execute(select(Department).where(Department.institution_id == institution_id, Department.code == dept_code))
+                if not dept_id and dept_code and dept_code != 'None':
+                    res = await db.execute(select(Department).where(Department.institution_id == institution_id, or_(Department.code == dept_code, Department.name == dept_code)))
                     d = res.scalars().first()
                     if d:
                         dept_id = d.id
@@ -372,7 +385,10 @@ async def import_excel(
                      summary["Faculty"]["errors"].append(f"Row {idx+2}: Department required")
                      continue
 
-                res = await db.execute(select(Faculty).where(Faculty.institution_id == institution_id, Faculty.employee_code == emp_code))
+                q_fac = select(Faculty).where(Faculty.institution_id == institution_id, Faculty.employee_code == emp_code)
+                if dept_id:
+                    q_fac = q_fac.where(Faculty.department_id == dept_id)
+                res = await db.execute(q_fac)
                 existing = res.scalars().first()
                 
                 if existing:
@@ -429,8 +445,8 @@ async def import_excel(
                     continue
 
                 dept_id = current_user.department_id
-                if dept_code and dept_code != 'None':
-                    res = await db.execute(select(Department).where(Department.institution_id == institution_id, Department.code == dept_code))
+                if not dept_id and dept_code and dept_code != 'None':
+                    res = await db.execute(select(Department).where(Department.institution_id == institution_id, or_(Department.code == dept_code, Department.name == dept_code)))
                     d = res.scalars().first()
                     if d:
                         dept_id = d.id
@@ -444,7 +460,10 @@ async def import_excel(
                     await db.commit()
                     await db.refresh(bldg)
 
-                res = await db.execute(select(Room).where(Room.institution_id == institution_id, Room.room_number == r_num))
+                q_rm = select(Room).where(Room.institution_id == institution_id, Room.room_number == r_num)
+                if dept_id:
+                    q_rm = q_rm.where(Room.department_id == dept_id)
+                res = await db.execute(q_rm)
                 existing = res.scalars().first()
                 
                 if existing:
@@ -495,19 +514,28 @@ async def import_excel(
                     summary["Allocations"]["errors"].append(f"Row {idx+2}: Invalid semester number '{sem_num_val}'")
                     continue
 
-                res = await db.execute(select(Faculty.id).where(Faculty.institution_id == institution_id, Faculty.employee_code == emp_code))
+                fac_q = select(Faculty.id).where(Faculty.institution_id == institution_id, Faculty.employee_code == emp_code)
+                if current_user.department_id:
+                    fac_q = fac_q.where(Faculty.department_id == current_user.department_id)
+                res = await db.execute(fac_q)
                 fac_id = res.scalar()
                 if not fac_id:
                     summary["Allocations"]["errors"].append(f"Row {idx+2}: Faculty '{emp_code}' not found")
                     continue
                 
-                res = await db.execute(select(Subject.id).where(Subject.institution_id == institution_id, Subject.code == sub_code))
+                sub_q = select(Subject.id).where(Subject.institution_id == institution_id, Subject.code == sub_code)
+                if current_user.department_id:
+                    sub_q = sub_q.where(Subject.department_id == current_user.department_id)
+                res = await db.execute(sub_q)
                 sub_id = res.scalar()
                 if not sub_id:
                     summary["Allocations"]["errors"].append(f"Row {idx+2}: Subject '{sub_code}' not found")
                     continue
 
-                res = await db.execute(select(Program.id).where(Program.institution_id == institution_id, Program.code == prog_code))
+                p_q = select(Program.id).where(Program.institution_id == institution_id, Program.code == prog_code)
+                if current_user.department_id:
+                    p_q = p_q.where(Program.department_id == current_user.department_id)
+                res = await db.execute(p_q)
                 prog_id = res.scalar()
                 if not prog_id:
                     summary["Allocations"]["errors"].append(f"Row {idx+2}: Program '{prog_code}' not found")

@@ -4,8 +4,8 @@ import { fetchApi } from '../api';
 import { useAuthStore } from '../store/authStore';
 
 export default function SuperAdminSettings() {
-  const { user } = useAuthStore();
-  const [profileName, setProfileName] = useState(user?.firstName ? `${user.firstName} ${user.lastName}` : 'Super Admin');
+  const { user, updateUser } = useAuthStore();
+  const [profileName, setProfileName] = useState(user?.firstName ? `${user.firstName} ${user.lastName}` : (user?.first_name ? `${user.first_name} ${user.last_name}` : 'Super Admin'));
   const [profileEmail, setProfileEmail] = useState(user?.email || 'rakshitkatiyar808@gmail.com');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -16,13 +16,18 @@ export default function SuperAdminSettings() {
     setSaveStatus({type: 'success', msg: 'Saving account details...'});
     try {
       if (profileName || profileEmail) {
-        const parts = profileName.split(' ');
-        const firstName = parts[0];
-        const lastName = parts.slice(1).join(' ');
-        await fetchApi('/auth/me/profile', {
+        const parts = profileName.trim().split(' ');
+        const firstName = parts[0] || 'Super';
+        const lastName = parts.slice(1).join(' ') || 'Admin';
+        const res = await fetchApi('/auth/me/profile', {
             method: 'PUT',
             body: JSON.stringify({ first_name: firstName, last_name: lastName, email: profileEmail })
         });
+        if (res?.user) {
+          updateUser(res.user);
+        } else {
+          updateUser({ first_name: firstName, last_name: lastName, firstName, lastName, email: profileEmail });
+        }
       }
 
       if (currentPassword && newPassword) {
@@ -95,6 +100,67 @@ export default function SuperAdminSettings() {
                   <label className="block text-xs font-semibold text-on-surface-variant mb-1">Confirm New Password</label>
                   <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="••••••••" className="w-full px-3 py-2 bg-surface-container border border-outline-variant/30 rounded-xl text-sm focus:border-primary outline-none" />
                 </div>
+              </div>
+            </section>
+
+            <section>
+              <h3 className="text-sm font-bold text-on-surface uppercase tracking-wider mb-4 border-b border-outline-variant/30 pb-2 flex items-center gap-2">
+                <Settings className="w-4 h-4" /> Appearance & Theme
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <button 
+                  type="button"
+                  onClick={() => {
+                    localStorage.setItem('themePref', 'system');
+                    const root = document.documentElement;
+                    root.classList.remove('light', 'dark');
+                    if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                      root.setAttribute('data-theme', 'dark');
+                      root.classList.add('dark');
+                    } else {
+                      root.removeAttribute('data-theme');
+                      root.classList.add('light');
+                    }
+                    setSaveStatus({type: 'success', msg: 'Theme set to System Default'});
+                    setTimeout(() => setSaveStatus(null), 2000);
+                  }}
+                  className="flex flex-col items-start p-4 rounded-xl border border-outline-variant/30 bg-surface-container hover:border-primary transition-all text-left"
+                >
+                  <span className="font-bold text-sm text-on-surface mb-1">System Default</span>
+                  <span className="text-xs text-on-surface-variant">Matches OS setting</span>
+                </button>
+                <button 
+                  type="button"
+                  onClick={() => {
+                    localStorage.setItem('themePref', 'dark');
+                    const root = document.documentElement;
+                    root.setAttribute('data-theme', 'dark');
+                    root.classList.add('dark');
+                    root.classList.remove('light');
+                    setSaveStatus({type: 'success', msg: 'Dark theme activated'});
+                    setTimeout(() => setSaveStatus(null), 2000);
+                  }}
+                  className="flex flex-col items-start p-4 rounded-xl border border-outline-variant/30 bg-surface-container hover:border-primary transition-all text-left"
+                >
+                  <span className="font-bold text-sm text-on-surface mb-1">Dark Mode</span>
+                  <span className="text-xs text-on-surface-variant">Deep dark interface</span>
+                </button>
+                <button 
+                  type="button"
+                  onClick={() => {
+                    localStorage.setItem('themePref', 'light');
+                    const root = document.documentElement;
+                    root.removeAttribute('data-theme');
+                    root.classList.add('light');
+                    root.classList.remove('dark');
+                    setSaveStatus({type: 'success', msg: 'Light theme activated'});
+                    setTimeout(() => setSaveStatus(null), 2000);
+                  }}
+                  className="flex flex-col items-start p-4 rounded-xl border border-outline-variant/30 bg-surface-container hover:border-primary transition-all text-left"
+                >
+                  <span className="font-bold text-sm text-on-surface mb-1">Light Mode</span>
+                  <span className="text-xs text-on-surface-variant">Clean bright interface</span>
+                </button>
               </div>
             </section>
 

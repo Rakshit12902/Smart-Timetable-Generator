@@ -9,7 +9,7 @@ import { getAdminStats, getAdminRecentActivity } from '../api';
 import { useAuthStore } from '../store/authStore';
 
 export default function DepartmentAdminDashboard() {
-  const { contextName } = useAuthStore();
+  const { contextName, contextId } = useAuthStore();
   const [stats, setStats] = useState({
     faculty: 0,
     subjects: 0,
@@ -64,14 +64,24 @@ export default function DepartmentAdminDashboard() {
     };
     fetchData();
 
-    // Load last import result
-    const savedImport = localStorage.getItem('lastImportResult');
+    // Load last import result scoped strictly to active department
+    const deptKey = contextId ? `lastImportResult_${contextId}` : 'lastImportResult';
+    const savedImport = localStorage.getItem(deptKey);
     if (savedImport) {
       try {
-        setLastImportResult(JSON.parse(savedImport));
-      } catch (e) {}
+        const parsed = JSON.parse(savedImport);
+        if (!contextId || parsed.departmentId === contextId) {
+          setLastImportResult(parsed);
+        } else {
+          setLastImportResult(null);
+        }
+      } catch (e) {
+        setLastImportResult(null);
+      }
+    } else {
+      setLastImportResult(null);
     }
-  }, []);
+  }, [contextId]);
 
   if (loading) {
     return (
