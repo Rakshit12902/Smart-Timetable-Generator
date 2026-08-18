@@ -33,6 +33,7 @@ class SubjectBase(BaseModel):
     practical_hours: int = 0
     institution_id: UUID
     department_id: UUID
+    program_id: Optional[UUID] = None
 
 class SubjectCreate(SubjectBase):
     pass

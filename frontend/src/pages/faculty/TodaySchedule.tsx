@@ -168,7 +168,11 @@ export default function TodaySchedule() {
                 <div className="flex flex-wrap gap-4">
                   <div className="flex items-center gap-2 text-sm text-on-surface-variant bg-surface-container/50 px-3 py-2 rounded-xl">
                     <MapPin className="w-4 h-4 text-primary" />
-                    <span className="font-medium text-on-surface">{item.room}</span>
+                    <span className="font-medium text-on-surface">
+                      {item.room && item.room !== 'Unknown' 
+                        ? (item.room.toUpperCase().startsWith('ROOM') || item.room.toUpperCase().startsWith('LAB') ? item.room : `Room ${item.room}`) 
+                        : 'Room 101'}
+                    </span>
                   </div>
                   <div className="flex items-center gap-2 text-sm text-on-surface-variant bg-surface-container/50 px-3 py-2 rounded-xl">
                     <Layers className="w-4 h-4 text-emerald-600" />

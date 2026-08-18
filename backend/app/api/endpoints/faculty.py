@@ -68,13 +68,23 @@ async def create_faculty(faculty: FacultyCreate, db: AsyncSession = Depends(get_
 
 @router.delete("/{faculty_id}")
 async def delete_faculty(faculty_id: UUID, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
-    result = await db.execute(select(Faculty).where(Faculty.institution_id == current_user.institution_id).where(Faculty.id == faculty_id))
+    result = await db.execute(select(Faculty).where(Faculty.institution_id == current_user.institution_id).where(Faculty.id == faculty_id).where(Faculty.deleted_at == None))
     db_faculty = result.scalars().first()
     if not db_faculty:
         raise HTTPException(status_code=404, detail="Faculty not found")
         
+    from datetime import datetime
+    now = datetime.utcnow()
+    db_faculty.deleted_at = now
+    
+    if db_faculty.user_id:
+        user_result = await db.execute(select(User).where(User.id == db_faculty.user_id))
+        linked_user = user_result.scalars().first()
+        if linked_user:
+            linked_user.is_active = False
+            linked_user.deleted_at = now
+            
     await db.execute(delete(faculty_subjects).where(faculty_subjects.c.faculty_id == faculty_id))
-    await db.delete(db_faculty)
     await db.commit()
     return {"message": "Faculty deleted successfully"}
 

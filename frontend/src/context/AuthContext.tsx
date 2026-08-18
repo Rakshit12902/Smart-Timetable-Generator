@@ -51,7 +51,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       useAuthStore.getState().setAuth(
         formattedRole as any, 
         user.context_id || user.institution_id || user.id, 
-        user.context_name || `${user.first_name} ${user.last_name}`
+        user.context_name || `${user.first_name} ${user.last_name}`,
+        user
       );
     } else {
       useAuthStore.getState().logout();

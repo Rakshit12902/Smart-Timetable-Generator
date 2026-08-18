@@ -21,6 +21,40 @@ export default function AuditLogs() {
     fetchLogs();
   }, []);
 
+  const handleExportCSV = () => {
+    if (logs.length === 0) return;
+    const headers = ["ID", "User", "Role", "Department", "Action", "Target", "Time"];
+    const csvRows = [headers.join(",")];
+    logs.forEach(l => {
+      csvRows.push([
+        `"${l.id}"`,
+        `"${l.user || ''}"`,
+        `"${l.role || ''}"`,
+        `"${l.dept || ''}"`,
+        `"${l.action || ''}"`,
+        `"${l.target || ''}"`,
+        `"${l.time || ''}"`
+      ].join(","));
+    });
+    const blob = new Blob([csvRows.join("\n")], { type: 'text/csv' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `audit_logs_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+  };
+
+  const filteredLogs = logs.filter(log => {
+    if (!searchTerm) return true;
+    const term = searchTerm.toLowerCase();
+    return (
+      (log.user && log.user.toLowerCase().includes(term)) ||
+      (log.action && log.action.toLowerCase().includes(term)) ||
+      (log.dept && log.dept.toLowerCase().includes(term)) ||
+      (log.target && log.target.toLowerCase().includes(term))
+    );
+  });
+
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -31,7 +65,7 @@ export default function AuditLogs() {
           </h1>
           <p className="text-sm text-on-surface-variant mt-1">Track actions performed by department administrators and HODs.</p>
         </div>
-        <button className="flex items-center gap-2 px-4 py-2 bg-surface-container border border-outline-variant/30 text-on-surface rounded-xl font-medium hover:bg-surface-container-high transition-colors text-sm shadow-sm">
+        <button onClick={handleExportCSV} className="flex items-center gap-2 px-4 py-2 bg-surface-container border border-outline-variant/30 text-on-surface rounded-xl font-medium hover:bg-surface-container-high transition-colors text-sm shadow-sm">
           <Download className="w-4 h-4 text-outline" /> Export Logs
         </button>
       </div>
@@ -77,12 +111,12 @@ export default function AuditLogs() {
                 <tr>
                   <td colSpan={5} className="text-center py-8 text-on-surface-variant">Loading logs...</td>
                 </tr>
-              ) : logs.length === 0 ? (
+              ) : filteredLogs.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="text-center py-8 text-on-surface-variant">No audit logs found.</td>
+                  <td colSpan={5} className="text-center py-8 text-on-surface-variant">No matching audit logs found.</td>
                 </tr>
               ) : (
-                logs.filter(log => log.user.toLowerCase().includes(searchTerm.toLowerCase()) || log.action.toLowerCase().includes(searchTerm.toLowerCase()) || log.target.toLowerCase().includes(searchTerm.toLowerCase())).map((log) => (
+                filteredLogs.map((log) => (
                   <tr key={log.id} className="border-b border-outline-variant/10 hover:bg-surface-container-low/50 transition-colors group">
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-2 text-sm text-on-surface-variant group-hover:text-primary transition-colors">

@@ -79,30 +79,36 @@ def generate_ics_calendar(events_data: list, title: str) -> str:
     lines.append("END:VCALENDAR")
     return "\r\n".join(lines)
 
+from app.models.user import User
+from app.api.deps import get_current_active_user
+
 @router.get("/faculty/{faculty_id}")
-async def get_faculty_ical(faculty_id: UUID, db: AsyncSession = Depends(get_db)):
-    fac_res = await db.execute(select(Faculty).where(Faculty.id == faculty_id))
+async def get_faculty_ical(faculty_id: UUID, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
+    fac_res = await db.execute(select(Faculty).where(Faculty.institution_id == current_user.institution_id).where(Faculty.id == faculty_id).where(Faculty.deleted_at == None))
     faculty = fac_res.scalars().first()
     if not faculty:
         raise HTTPException(status_code=404, detail="Faculty not found")
         
-    allocs_res = await db.execute(select(CourseAllocation).where(CourseAllocation.faculty_id == faculty_id))
+    allocs_res = await db.execute(select(CourseAllocation).where(CourseAllocation.institution_id == current_user.institution_id).where(CourseAllocation.faculty_id == faculty_id).where(CourseAllocation.deleted_at == None))
     allocs = allocs_res.scalars().all()
     alloc_ids = [a.id for a in allocs]
     
-    entries_res = await db.execute(select(TimetableEntry).where(TimetableEntry.allocation_id.in_(alloc_ids)))
-    entries = entries_res.scalars().all()
+    if not alloc_ids:
+        entries = []
+    else:
+        entries_res = await db.execute(select(TimetableEntry).where(TimetableEntry.institution_id == current_user.institution_id).where(TimetableEntry.allocation_id.in_(alloc_ids)).where(TimetableEntry.deleted_at == None))
+        entries = entries_res.scalars().all()
     
     events = []
     for e in entries:
         alloc = next((a for a in allocs if a.id == e.allocation_id), None)
         if not alloc:
             continue
-        sub_res = await db.execute(select(Subject).where(Subject.id == alloc.subject_id))
+        sub_res = await db.execute(select(Subject).where(Subject.institution_id == current_user.institution_id).where(Subject.id == alloc.subject_id))
         subject = sub_res.scalars().first()
-        room_res = await db.execute(select(Room).where(Room.id == e.room_id))
+        room_res = await db.execute(select(Room).where(Room.institution_id == current_user.institution_id).where(Room.id == e.room_id))
         room = room_res.scalars().first()
-        sec_res = await db.execute(select(Section).where(Section.id == alloc.section_id))
+        sec_res = await db.execute(select(Section).where(Section.institution_id == current_user.institution_id).where(Section.id == alloc.section_id))
         sec = sec_res.scalars().first()
         
         events.append({
@@ -123,29 +129,32 @@ async def get_faculty_ical(faculty_id: UUID, db: AsyncSession = Depends(get_db))
     })
 
 @router.get("/section/{section_id}")
-async def get_section_ical(section_id: UUID, db: AsyncSession = Depends(get_db)):
-    sec_res = await db.execute(select(Section).where(Section.id == section_id))
+async def get_section_ical(section_id: UUID, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
+    sec_res = await db.execute(select(Section).where(Section.institution_id == current_user.institution_id).where(Section.id == section_id).where(Section.deleted_at == None))
     section = sec_res.scalars().first()
     if not section:
         raise HTTPException(status_code=404, detail="Section not found")
         
-    allocs_res = await db.execute(select(CourseAllocation).where(CourseAllocation.section_id == section_id))
+    allocs_res = await db.execute(select(CourseAllocation).where(CourseAllocation.institution_id == current_user.institution_id).where(CourseAllocation.section_id == section_id).where(CourseAllocation.deleted_at == None))
     allocs = allocs_res.scalars().all()
     alloc_ids = [a.id for a in allocs]
     
-    entries_res = await db.execute(select(TimetableEntry).where(TimetableEntry.allocation_id.in_(alloc_ids)))
-    entries = entries_res.scalars().all()
+    if not alloc_ids:
+        entries = []
+    else:
+        entries_res = await db.execute(select(TimetableEntry).where(TimetableEntry.institution_id == current_user.institution_id).where(TimetableEntry.allocation_id.in_(alloc_ids)).where(TimetableEntry.deleted_at == None))
+        entries = entries_res.scalars().all()
     
     events = []
     for e in entries:
         alloc = next((a for a in allocs if a.id == e.allocation_id), None)
         if not alloc:
             continue
-        sub_res = await db.execute(select(Subject).where(Subject.id == alloc.subject_id))
+        sub_res = await db.execute(select(Subject).where(Subject.institution_id == current_user.institution_id).where(Subject.id == alloc.subject_id))
         subject = sub_res.scalars().first()
-        room_res = await db.execute(select(Room).where(Room.id == e.room_id))
+        room_res = await db.execute(select(Room).where(Room.institution_id == current_user.institution_id).where(Room.id == e.room_id))
         room = room_res.scalars().first()
-        fac_res = await db.execute(select(Faculty).where(Faculty.id == alloc.faculty_id))
+        fac_res = await db.execute(select(Faculty).where(Faculty.institution_id == current_user.institution_id).where(Faculty.id == alloc.faculty_id))
         fac = fac_res.scalars().first()
         
         events.append({

@@ -75,7 +75,7 @@ async def create_swap_request(req: SwapCreateRequest, db: AsyncSession = Depends
 
 @router.get("/")
 async def get_swap_requests(faculty_id: Optional[str] = None, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
-    query = select(SwapRequest)
+    query = select(SwapRequest).join(TimetableEntry, SwapRequest.source_entry_id == TimetableEntry.id).where(TimetableEntry.institution_id == current_user.institution_id)
     if faculty_id:
         # Get requests sent BY this faculty or sent TO this faculty
         query = query.where(or_(
@@ -92,11 +92,11 @@ async def get_swap_requests(faculty_id: Optional[str] = None, db: AsyncSession =
     for r in requests:
         # Fetch detailed info to display in UI
         # We need requester name, target name, and the times of the classes
-        req_fac = await db.execute(select(Faculty).where(Faculty.institution_id == current_user.institution_id).where(Faculty.id == r.requester_faculty_id))
-        target_fac = await db.execute(select(Faculty).where(Faculty.institution_id == current_user.institution_id).where(Faculty.id == r.target_faculty_id))
+        req_fac = await db.execute(select(Faculty).where(Faculty.id == r.requester_faculty_id))
+        target_fac = await db.execute(select(Faculty).where(Faculty.id == r.target_faculty_id))
         
-        src_entry = await db.execute(select(TimetableEntry).where(TimetableEntry.institution_id == current_user.institution_id).where(TimetableEntry.id == r.source_entry_id))
-        tgt_entry = await db.execute(select(TimetableEntry).where(TimetableEntry.institution_id == current_user.institution_id).where(TimetableEntry.id == r.target_entry_id))
+        src_entry = await db.execute(select(TimetableEntry).where(TimetableEntry.id == r.source_entry_id))
+        tgt_entry = await db.execute(select(TimetableEntry).where(TimetableEntry.id == r.target_entry_id))
         
         req_fac_obj = req_fac.scalars().first()
         target_fac_obj = target_fac.scalars().first()
@@ -107,18 +107,18 @@ async def get_swap_requests(faculty_id: Optional[str] = None, db: AsyncSession =
         tgt_subject_name = "Unknown"
         
         if src_entry_obj:
-            src_alloc = await db.execute(select(CourseAllocation).where(CourseAllocation.institution_id == current_user.institution_id).where(CourseAllocation.id == src_entry_obj.allocation_id))
+            src_alloc = await db.execute(select(CourseAllocation).where(CourseAllocation.id == src_entry_obj.allocation_id))
             src_alloc_obj = src_alloc.scalars().first()
             if src_alloc_obj:
-                src_sub = await db.execute(select(Subject).where(Subject.institution_id == current_user.institution_id).where(Subject.id == src_alloc_obj.subject_id))
+                src_sub = await db.execute(select(Subject).where(Subject.id == src_alloc_obj.subject_id))
                 src_subject = src_sub.scalars().first()
                 if src_subject: src_subject_name = src_subject.name
                 
         if tgt_entry_obj:
-            tgt_alloc = await db.execute(select(CourseAllocation).where(CourseAllocation.institution_id == current_user.institution_id).where(CourseAllocation.id == tgt_entry_obj.allocation_id))
+            tgt_alloc = await db.execute(select(CourseAllocation).where(CourseAllocation.id == tgt_entry_obj.allocation_id))
             tgt_alloc_obj = tgt_alloc.scalars().first()
             if tgt_alloc_obj:
-                tgt_sub = await db.execute(select(Subject).where(Subject.institution_id == current_user.institution_id).where(Subject.id == tgt_alloc_obj.subject_id))
+                tgt_sub = await db.execute(select(Subject).where(Subject.id == tgt_alloc_obj.subject_id))
                 tgt_subject = tgt_sub.scalars().first()
                 if tgt_subject: tgt_subject_name = tgt_subject.name
         
@@ -144,7 +144,12 @@ async def get_swap_requests(faculty_id: Optional[str] = None, db: AsyncSession =
 
 @router.put("/{swap_id}/approve")
 async def approve_swap(swap_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
-    swap_query = await db.execute(select(SwapRequest).where(SwapRequest.id == uuid.UUID(swap_id)))
+    swap_query = await db.execute(
+        select(SwapRequest)
+        .join(TimetableEntry, SwapRequest.source_entry_id == TimetableEntry.id)
+        .where(TimetableEntry.institution_id == current_user.institution_id)
+        .where(SwapRequest.id == uuid.UUID(swap_id))
+    )
     swap = swap_query.scalars().first()
     
     if not swap:
@@ -208,7 +213,12 @@ async def approve_swap(swap_id: str, db: AsyncSession = Depends(get_db), current
 
 @router.put("/{swap_id}/reject")
 async def reject_swap(swap_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
-    swap_query = await db.execute(select(SwapRequest).where(SwapRequest.id == uuid.UUID(swap_id)))
+    swap_query = await db.execute(
+        select(SwapRequest)
+        .join(TimetableEntry, SwapRequest.source_entry_id == TimetableEntry.id)
+        .where(TimetableEntry.institution_id == current_user.institution_id)
+        .where(SwapRequest.id == uuid.UUID(swap_id))
+    )
     swap = swap_query.scalars().first()
     
     if not swap:

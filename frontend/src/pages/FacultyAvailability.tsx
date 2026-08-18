@@ -25,12 +25,10 @@ export default function FacultyAvailability() {
 
   const loadData = async () => {
     try {
-      // Mock fetching faculty
       const facData = await fetchApi(`/faculty/`);
       const me = facData.find((f: any) => f.id === id);
-      setFaculty(me || { first_name: 'Unknown', last_name: 'Faculty', designation: 'Professor' });
+      setFaculty(me || { first_name: 'Faculty', last_name: 'Member', designation: 'Professor' });
 
-      // Initialize default availability (all available)
       const initialGrid: Record<string, Record<string, AvailabilityState>> = {};
       DAYS.forEach(day => {
         initialGrid[day] = {};
@@ -38,6 +36,24 @@ export default function FacultyAvailability() {
           initialGrid[day][slot] = 'available';
         });
       });
+
+      if (id) {
+        const prefRes = await fetchApi(`/preferences/${id}`).catch(() => null);
+        if (prefRes) {
+          (prefRes.preferred_slots || []).forEach((s: any) => {
+            if (initialGrid[s.day]) {
+              const matchedSlot = TIME_SLOTS.find(ts => ts.startsWith(s.start_time));
+              if (matchedSlot) initialGrid[s.day][matchedSlot] = 'preferred';
+            }
+          });
+          (prefRes.unpreferred_slots || []).forEach((s: any) => {
+            if (initialGrid[s.day]) {
+              const matchedSlot = TIME_SLOTS.find(ts => ts.startsWith(s.start_time));
+              if (matchedSlot) initialGrid[s.day][matchedSlot] = 'unavailable';
+            }
+          });
+        }
+      }
       setAvailability(initialGrid);
     } catch (err) {
       console.error(err);

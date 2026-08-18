@@ -22,7 +22,7 @@ async def get_faculty_preference(faculty_id: str, db: AsyncSession = Depends(get
     """
     Get preferences for a specific faculty member.
     """
-    result = await db.execute(select(FacultyPreference).where(FacultyPreference.institution_id == current_user.institution_id).filter(FacultyPreference.faculty_id == faculty_id))
+    result = await db.execute(select(FacultyPreference).where(FacultyPreference.institution_id == str(current_user.institution_id)).filter(FacultyPreference.faculty_id == faculty_id))
     pref = result.scalars().first()
     
     if not pref:
@@ -45,7 +45,7 @@ async def update_faculty_preference(
     """
     Update or create preferences for a specific faculty member.
     """
-    result = await db.execute(select(FacultyPreference).where(FacultyPreference.institution_id == current_user.institution_id).filter(FacultyPreference.faculty_id == faculty_id))
+    result = await db.execute(select(FacultyPreference).where(FacultyPreference.institution_id == str(current_user.institution_id)).filter(FacultyPreference.faculty_id == faculty_id))
     pref = result.scalars().first()
     
     if pref:
@@ -53,8 +53,10 @@ async def update_faculty_preference(
         pref.unpreferred_slots = pref_in.unpreferred_slots
         pref.max_daily_hours = pref_in.max_daily_hours
         pref.max_consecutive_hours = pref_in.max_consecutive_hours
+        pref.institution_id = str(current_user.institution_id)
     else:
         pref = FacultyPreference(
+            institution_id=str(current_user.institution_id),
             faculty_id=faculty_id,
             preferred_slots=pref_in.preferred_slots,
             unpreferred_slots=pref_in.unpreferred_slots,

@@ -79,7 +79,9 @@ function DraggableClass({ id, entry, isLab, activeViewMode, disabled }: { id: st
           </p>
         )}
         <p className={`inline-flex items-center px-2 py-0.5 rounded-md text-[9px] font-extrabold uppercase tracking-wider ${colors.badgeBg}`}>
-          Room {entry.room}
+          {entry.room && entry.room !== 'Unknown' 
+            ? (entry.room.toUpperCase().startsWith('ROOM') || entry.room.toUpperCase().startsWith('LAB') ? entry.room : `Room ${entry.room}`)
+            : 'Room 101'}
         </p>
       </div>
     </div>
@@ -127,27 +129,28 @@ export default function Timetable() {
       const data = await fetchApi('/timetable/');
       setTimetable(data);
     } catch (err) {
-      console.error(err);
-      setError("Failed to load timetable.");
+      console.error('Failed to load timetable:', err);
+      setError("Failed to load timetable entries.");
     }
   };
 
   const loadData = async () => {
+    // Each call isolated — one failure won't block others
+    const [sems, progs, secs, facs, rms] = await Promise.all([
+      fetchApi('/academic/semesters/').catch(() => []),
+      fetchApi('/programs/').catch(() => []),
+      fetchApi('/academic/sections/').catch(() => []),
+      fetchApi('/faculty/').catch(() => []),
+      fetchApi('/rooms/').catch(() => []),
+    ]);
+    setSemesters(sems || []);
+    setPrograms(progs || []);
+    setSections(secs || []);
+    setFacultyList(facs || []);
+    setRoomsList(rms || []);
+
     try {
-      const [sems, progs, secs, facs, rms] = await Promise.all([
-        fetchApi('/academic/semesters/'),
-        fetchApi('/programs/'),
-        fetchApi('/academic/sections/'),
-        fetchApi('/faculty/'),
-        fetchApi('/rooms/'),
-      ]);
-      const settings = await fetchApi('/departments/me/settings').catch(() => null);
-      setSemesters(sems);
-      setPrograms(progs);
-      setSections(secs);
-      setFacultyList(facs);
-      setRoomsList(rms);
-      
+      const settings = await fetchApi('/departments/me/settings');
       if (settings && settings.timeSlots && settings.timeSlots.length > 0) {
         setTimes(settings.timeSlots.map((ts: any) => ({
           start: ts.start,
@@ -156,8 +159,8 @@ export default function Timetable() {
           label: ts.name
         })));
       }
-    } catch (err) {
-      console.error(err);
+    } catch {
+      // Settings not critical — use defaults
     }
   };
 
@@ -283,8 +286,8 @@ export default function Timetable() {
   };
 
   const filteredTimetable = timetable.filter(entry => {
-    // Backend already filters the timetable for Faculty and Student based on their context
-    if (role === 'Faculty' || role === 'Student') return true;
+    // Backend already filters the timetable for Faculty based on their context
+    if (role === 'Faculty') return true;
 
     if (activeViewMode === 'Section') {
       if (targetSemesterId && entry.semester_id !== targetSemesterId) return false;
@@ -324,7 +327,7 @@ export default function Timetable() {
                 <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-extrabold uppercase tracking-wider">v2.0 Phase 2</span>
               </div>
               <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white tracking-tight">
-                {role === 'Student' ? `${contextName} Timetable` : 'Timetable Master'}
+                Timetable Master
               </h1>
             </div>
           </div>

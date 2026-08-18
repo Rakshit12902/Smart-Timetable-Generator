@@ -1,6 +1,7 @@
-import { Layers, Calendar, Search, Plus, Trash2, ArrowRight, CheckCircle2, Users, Edit2, BookOpen } from 'lucide-react';
+import { Layers, Calendar, Search, Plus, Trash2, ArrowRight, CheckCircle2, Users, Edit2, BookOpen, FileSpreadsheet } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import Modal from '../components/Modal';
+import ExcelImportModal from '../components/ExcelImportModal';
 import { fetchApi, DEFAULT_INSTITUTION_ID } from '../api';
 
 export default function Sections() {
@@ -9,6 +10,7 @@ export default function Sections() {
   const [programs, setPrograms] = useState<any[]>([]);
   
   const [isSectionModalOpen, setIsSectionModalOpen] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [expandedProgramId, setExpandedProgramId] = useState<string | null>(null);
   
   const [newSectionName, setNewSectionName] = useState('Section A');
@@ -25,14 +27,14 @@ export default function Sections() {
   const loadData = async () => {
     try {
       const [secs, sems, progs] = await Promise.all([
-        fetchApi('/academic/sections/'),
-        fetchApi('/academic/semesters/'),
-        fetchApi('/programs/')
+        fetchApi('/academic/sections/').catch(() => []),
+        fetchApi('/academic/semesters/').catch(() => []),
+        fetchApi('/programs/').catch(() => [])
       ]);
-      setSections(secs);
-      setSemesters(sems);
-      setPrograms(progs);
-      if (sems.length > 0) setNewSectionSemId(sems[0].id);
+      setSections(Array.isArray(secs) ? secs : []);
+      setSemesters(Array.isArray(sems) ? sems : []);
+      setPrograms(Array.isArray(progs) ? progs : []);
+      if (Array.isArray(sems) && sems.length > 0) setNewSectionSemId(sems[0].id);
     } catch (err) {
       console.error(err);
     } finally {
@@ -44,7 +46,6 @@ export default function Sections() {
     e.preventDefault();
     try {
       const body: any = {
-        institution_id: DEFAULT_INSTITUTION_ID,
         semester_id: newSectionSemId,
         name: newSectionName,
         student_strength: parseInt(newSectionStrength)
@@ -191,12 +192,20 @@ export default function Sections() {
                     </div>
                   </div>
 
-                  <button 
-                    onClick={() => setIsSectionModalOpen(true)}
-                    className="relative z-10 flex items-center gap-2 bg-primary text-on-primary px-5 py-2.5 rounded-xl font-semibold hover:bg-primary/90 shadow-sm transition-all active:scale-95"
-                  >
-                    <Plus className="w-4 h-4" /> Add Section
-                  </button>
+                  <div className="flex items-center gap-2 relative z-10">
+                    <button 
+                      onClick={() => setIsImportModalOpen(true)}
+                      className="flex items-center gap-2 bg-surface-container-high text-on-surface px-5 py-2.5 rounded-xl font-semibold hover:bg-surface-container-highest shadow-sm transition-all active:scale-95 border border-outline-variant/30"
+                    >
+                      <FileSpreadsheet className="w-4 h-4" /> Import Excel
+                    </button>
+                    <button 
+                      onClick={() => setIsSectionModalOpen(true)}
+                      className="flex items-center gap-2 bg-primary text-on-primary px-5 py-2.5 rounded-xl font-semibold hover:bg-primary/90 shadow-sm transition-all active:scale-95"
+                    >
+                      <Plus className="w-4 h-4" /> Add Section
+                    </button>
+                  </div>
                 </div>
                 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -325,6 +334,12 @@ export default function Sections() {
         </form>
       </Modal>
 
+      <ExcelImportModal
+        isOpen={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
+        entityName="Sections"
+        onSuccess={loadData}
+      />
     </div>
   );
 }

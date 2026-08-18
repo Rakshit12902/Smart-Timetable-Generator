@@ -24,10 +24,19 @@ async def get_analytics(db: AsyncSession = Depends(get_db), current_user: User =
     total_faculty_query = await db.execute(select(func.count(Faculty.id)).where(Faculty.institution_id == current_user.institution_id).where(Faculty.deleted_at == None))
     total_faculty = total_faculty_query.scalar() or 0
     
-    total_classes_query = await db.execute(select(func.count(TimetableEntry.id)).where(TimetableEntry.deleted_at == None))
+    total_classes_query = await db.execute(
+        select(func.count(TimetableEntry.id))
+        .where(TimetableEntry.institution_id == current_user.institution_id)
+        .where(TimetableEntry.deleted_at == None)
+    )
     total_classes = total_classes_query.scalar() or 0
     
-    pending_swaps_query = await db.execute(select(func.count(SwapRequest.id)).where(SwapRequest.status == "PENDING"))
+    pending_swaps_query = await db.execute(
+        select(func.count(SwapRequest.id))
+        .join(TimetableEntry, SwapRequest.source_entry_id == TimetableEntry.id)
+        .where(TimetableEntry.institution_id == current_user.institution_id)
+        .where(SwapRequest.status == "PENDING")
+    )
     pending_swaps = pending_swaps_query.scalar() or 0
 
     # 2. Room Occupancy
@@ -131,7 +140,8 @@ async def get_superadmin_stats(db: AsyncSession = Depends(get_db), current_user:
     # Since we removed the concept of 'Inactive' departments from the DB, we'll set it to 0.
     inactive = 0
     
-    dept_admins_query = await db.execute(select(func.count(User.id)).where(User.institution_id == current_user.institution_id).where(User.role.in_(["DEPT_ADMIN", "ADMIN"])).where(User.deleted_at == None))
+    from app.models.user import RoleEnum
+    dept_admins_query = await db.execute(select(func.count(User.id)).where(User.institution_id == current_user.institution_id).where(User.role.in_([RoleEnum.DEPT_ADMIN, RoleEnum.ADMIN])).where(User.deleted_at == None))
     department_admins = dept_admins_query.scalar() or 0
     
     return {
@@ -179,12 +189,17 @@ from app.models.audit import AuditLog
 
 @router.get("/audit-logs")
 async def get_audit_logs(db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
-    role_val = getattr(current_user.role, 'value', current_user.role)
-    if str(role_val) != "SUPER_ADMIN":
+    role_val = str(getattr(current_user.role, 'value', current_user.role))
+    if role_val not in ["SUPER_ADMIN", "ADMIN", "DEPT_ADMIN"]:
         from fastapi import HTTPException
         raise HTTPException(status_code=403, detail="Not authorized")
         
-    logs_query = await db.execute(select(AuditLog).order_by(AuditLog.created_at.desc()).limit(100))
+    logs_query = await db.execute(
+        select(AuditLog)
+        .where((AuditLog.institution_id == current_user.institution_id) | (AuditLog.institution_id == None))
+        .order_by(AuditLog.created_at.desc())
+        .limit(100)
+    )
     logs = logs_query.scalars().all()
     
     response = []

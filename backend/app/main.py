@@ -44,7 +44,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.add_middleware(SessionMiddleware, secret_key="super-secret-oauth-key-replace-in-prod")
+import os
+app.add_middleware(SessionMiddleware, secret_key=os.environ.get("SESSION_SECRET_KEY", "super-secret-oauth-key-replace-in-prod"))
 
 from app.api.router import api_router
 

@@ -1,9 +1,14 @@
-import React, { useState, useEffect } from 'react';
-import { fetchApi } from '../api';
-import { useAuthStore } from '../store/authStore';
+import Constraints from './Constraints';
+import MyPreferences from './faculty/MyPreferences';
 
 export default function Preferences() {
   const { role, contextId } = useAuthStore();
+  if (role === 'Admin' || role === 'SuperAdmin') {
+    return <Constraints />;
+  }
+  if (role === 'Faculty') {
+    return <MyPreferences />;
+  }
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');

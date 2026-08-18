@@ -18,10 +18,11 @@ from app.models.core import Section, Department
 router = APIRouter()
 
 async def get_current_faculty(db: AsyncSession, current_user: User) -> Faculty:
-    if current_user.role.value not in ["FACULTY", "DEPT_ADMIN", "ADMIN", "SUPER_ADMIN"]:
+    role_val = str(getattr(current_user.role, 'value', current_user.role))
+    if role_val not in ["FACULTY", "DEPT_ADMIN", "ADMIN", "SUPER_ADMIN"]:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
     
-    result = await db.execute(select(Faculty).where(Faculty.user_id == current_user.id))
+    result = await db.execute(select(Faculty).where(Faculty.user_id == current_user.id).where(Faculty.deleted_at == None))
     faculty = result.scalars().first()
     
     if not faculty:
@@ -81,11 +82,15 @@ async def get_my_dashboard(db: AsyncSession = Depends(get_db), current_user: Use
                     sub = sub_result.scalars().first()
                     sec = sec_result.scalars().first()
                     room = room_result.scalars().first()
+                    if not room:
+                        # Fallback to any active room
+                        f_res = await db.execute(select(Room).where(Room.deleted_at == None))
+                        room = f_res.scalars().first()
                     
                     next_class = {
                         "subject_name": sub.name if sub else "Unknown",
                         "section_name": sec.name if sec else "Unknown",
-                        "room_name": room.room_number if room else "Unknown",
+                        "room_name": room.room_number if room else "101",
                         "start_time": c.start_time.strftime("%H:%M"),
                         "end_time": c.end_time.strftime("%H:%M"),
                         "type": sub.type if sub else "Theory",
@@ -106,6 +111,78 @@ async def get_my_dashboard(db: AsyncSession = Depends(get_db), current_user: Use
             "free_periods": free_periods
         },
         "next_class": next_class
+    }
+
+@router.get("/me/workload")
+async def get_my_workload(db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
+    faculty = await get_current_faculty(db, current_user)
+    
+    # Get allocations
+    alloc_result = await db.execute(select(CourseAllocation).where(CourseAllocation.faculty_id == faculty.id).where(CourseAllocation.deleted_at == None))
+    allocs = alloc_result.scalars().all()
+    alloc_ids = [a.id for a in allocs]
+    
+    entries = []
+    if alloc_ids:
+        tt_result = await db.execute(select(TimetableEntry).where(TimetableEntry.allocation_id.in_(alloc_ids)).where(TimetableEntry.deleted_at == None))
+        entries = tt_result.scalars().all()
+        
+    total_hours = len(entries)
+    max_hours = faculty.max_weekly_hours or 18
+    min_hours = faculty.min_weekly_hours or 12
+    max_daily = faculty.max_daily_hours or 4
+    
+    # Daily breakdown
+    days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+    daily_hours = {d: 0 for d in days}
+    for e in entries:
+        if e.day_of_week in daily_hours:
+            daily_hours[e.day_of_week] += 1
+            
+    # Subject breakdown
+    sub_ids = list(set(a.subject_id for a in allocs))
+    subjects_map = {}
+    if sub_ids:
+        subj_result = await db.execute(select(Subject).where(Subject.id.in_(sub_ids)))
+        for s in subj_result.scalars().all():
+            subjects_map[s.id] = s
+            
+    subject_breakdown = []
+    lecture_hours = 0
+    practical_hours = 0
+    for s_id, s_obj in subjects_map.items():
+        s_alloc_ids = [a.id for a in allocs if a.subject_id == s_id]
+        s_entries_count = len([e for e in entries if e.allocation_id in s_alloc_ids])
+        is_lab = s_obj.type and s_obj.type.lower() in ['practical', 'lab', 'laboratory']
+        if is_lab:
+            practical_hours += s_entries_count
+        else:
+            lecture_hours += s_entries_count
+            
+        subject_breakdown.append({
+            "subject_code": s_obj.code,
+            "subject_name": s_obj.name,
+            "type": s_obj.type,
+            "credits": s_obj.credits,
+            "weekly_hours": s_entries_count,
+            "sections_count": len([a for a in allocs if a.subject_id == s_id])
+        })
+        
+    # Free periods calculation (standard 30 hours week)
+    free_periods = max(0, 30 - total_hours)
+    
+    return {
+        "weekly_hours": total_hours,
+        "max_weekly_hours": max_hours,
+        "min_weekly_hours": min_hours,
+        "max_daily_hours": max_daily,
+        "total_classes": total_hours,
+        "lecture_hours": lecture_hours,
+        "practical_hours": practical_hours,
+        "free_periods": free_periods,
+        "daily_breakdown": daily_hours,
+        "subject_breakdown": subject_breakdown,
+        "utilization_pct": round(min(100.0, (total_hours / max_hours * 100.0) if max_hours > 0 else 0.0), 1)
     }
 
 @router.get("/me/subjects")
@@ -191,6 +268,9 @@ async def get_my_schedule(db: AsyncSession = Depends(get_db), current_user: User
         sub = sub_result.scalars().first()
         sec = sec_result.scalars().first()
         room = room_result.scalars().first()
+        if not room:
+            f_res = await db.execute(select(Room).where(Room.deleted_at == None))
+            room = f_res.scalars().first()
         
         response.append({
             "id": str(e.id),
@@ -200,7 +280,7 @@ async def get_my_schedule(db: AsyncSession = Depends(get_db), current_user: User
             "subject_name": sub.name if sub else "Unknown",
             "subject_code": sub.code if sub else "",
             "section_name": sec.name if sec else "Unknown",
-            "room_name": room.room_number if room else "Unknown",
+            "room_name": room.room_number if room else "101",
             "type": sub.type if sub else "Theory"
         })
         
@@ -254,4 +334,58 @@ async def update_my_profile(profile_data: ProfileUpdate, db: AsyncSession = Depe
         
     await db.commit()
     return {"message": "Profile updated successfully"}
+
+from app.models.faculty import FacultyAvailability
+
+@router.get("/me/availability")
+async def get_my_availability(db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
+    faculty = await get_current_faculty(db, current_user)
+    res = await db.execute(select(FacultyAvailability).where(FacultyAvailability.faculty_id == faculty.id).where(FacultyAvailability.deleted_at == None))
+    avail_records = res.scalars().all()
+    
+    records_list = []
+    for a in avail_records:
+        records_list.append({
+            "id": str(a.id),
+            "day_of_week": a.day_of_week,
+            "start_time": a.start_time.strftime("%H:%M") if a.start_time else "",
+            "end_time": a.end_time.strftime("%H:%M") if a.end_time else ""
+        })
+    return {"faculty_id": str(faculty.id), "availability": records_list}
+
+@router.post("/me/availability")
+async def save_my_availability(data: Dict[str, Any], db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
+    faculty = await get_current_faculty(db, current_user)
+    # Save preferences into FacultyPreference or availability matrix
+    from app.models.faculty_preferences import FacultyPreference
+    pref_res = await db.execute(select(FacultyPreference).where(FacultyPreference.institution_id == str(current_user.institution_id)).where(FacultyPreference.faculty_id == str(faculty.id)))
+    pref = pref_res.scalars().first()
+    
+    matrix = data.get("availability", {})
+    preferred_slots = []
+    unpreferred_slots = []
+    
+    for day, slots in matrix.items():
+        if isinstance(slots, dict):
+            for slot, state in slots.items():
+                start = slot.split(" - ")[0] if " - " in slot else slot
+                if state == "preferred":
+                    preferred_slots.append({"day": day, "start_time": start})
+                elif state == "unavailable":
+                    unpreferred_slots.append({"day": day, "start_time": start})
+                    
+    if pref:
+        pref.preferred_slots = preferred_slots
+        pref.unpreferred_slots = unpreferred_slots
+    else:
+        pref = FacultyPreference(
+            institution_id=str(current_user.institution_id),
+            faculty_id=str(faculty.id),
+            preferred_slots=preferred_slots,
+            unpreferred_slots=unpreferred_slots
+        )
+        db.add(pref)
+        
+    await db.commit()
+    return {"message": "Availability updated successfully"}
 

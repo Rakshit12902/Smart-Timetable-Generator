@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-export type Role = 'SuperAdmin' | 'Admin' | 'Faculty' | 'Student';
+export type Role = 'SuperAdmin' | 'Admin' | 'Faculty';
 
 interface AuthState {
   role: Role;

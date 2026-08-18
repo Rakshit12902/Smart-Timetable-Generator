@@ -4,7 +4,6 @@ import { useAuthStore } from '../store/authStore';
 import SuperAdminDashboard from './SuperAdminDashboard';
 import DepartmentAdminDashboard from './DepartmentAdminDashboard';
 import FacultyDashboard from './faculty/FacultyDashboard';
-import StudentToday from './student/StudentToday';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend, Sector
@@ -23,10 +22,6 @@ export default function Dashboard() {
   
   if (role === 'Faculty') {
     return <FacultyDashboard />;
-  }
-  
-  if (role === 'Student') {
-    return <StudentToday />;
   }
 
   if (!role) {

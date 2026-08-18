@@ -80,6 +80,7 @@ export const getFacultySections = () => fetchApi('/faculty-portal/me/sections');
 export const getFacultySchedule = () => fetchApi('/faculty-portal/me/schedule');
 export const getFacultyProfile = () => fetchApi('/faculty-portal/me/profile');
 export const updateFacultyProfile = (data: any) => fetchApi('/faculty-portal/me/profile', { method: 'PUT', body: JSON.stringify(data) });
+export const getFacultyWorkload = () => fetchApi('/faculty-portal/me/workload');
 
 export async function createDepartment(data: any) {
   return fetchApi('/departments/', {
@@ -104,3 +105,28 @@ export async function deleteDepartment(id: string) {
 export async function getDepartmentStats(id: string) {
   return fetchApi(`/departments/${id}/stats`);
 }
+
+export async function downloadSampleExcel(entity: string) {
+  const url = `${API_BASE_URL}/admin/sample_excel?entity=${entity}`;
+  const headers: Record<string, string> = {};
+  const token = localStorage.getItem('token');
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  const response = await fetch(url, { headers });
+  if (!response.ok) {
+    throw new Error('Failed to download sample excel');
+  }
+
+  const blob = await response.blob();
+  const blobUrl = window.URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = blobUrl;
+  a.download = `sample_${entity.toLowerCase()}.xlsx`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  window.URL.revokeObjectURL(blobUrl);
+}
+

@@ -1,6 +1,7 @@
-import { BookOpen, Users, Building, Plus, Trash2, ArrowRight, Library, GraduationCap, School, CheckCircle2, ChevronRight, Search } from 'lucide-react';
+import { BookOpen, Users, Building, Plus, Trash2, ArrowRight, Library, GraduationCap, School, CheckCircle2, ChevronRight, Search, FileSpreadsheet } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import Modal from '../components/Modal';
+import ExcelImportModal from '../components/ExcelImportModal';
 import SearchableSelect from '../components/SearchableSelect';
 import MultiSearchableSelect from '../components/MultiSearchableSelect';
 import { fetchApi, DEFAULT_INSTITUTION_ID } from '../api';
@@ -14,6 +15,7 @@ export default function Allocations() {
   const [programs, setPrograms] = useState<any[]>([]);
   
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [expandedFacId, setExpandedFacId] = useState<string | null>(null);
   
   const [newFacId, setNewFacId] = useState('');
@@ -32,23 +34,23 @@ export default function Allocations() {
   const loadData = async () => {
     try {
       const [allocs, facs, subs, secs, sems, progs] = await Promise.all([
-        fetchApi('/allocations/'),
-        fetchApi('/faculty/'),
-        fetchApi('/subjects/'),
-        fetchApi('/academic/sections/'),
-        fetchApi('/academic/semesters/'),
-        fetchApi('/programs/')
+        fetchApi('/allocations/').catch(() => []),
+        fetchApi('/faculty/').catch(() => []),
+        fetchApi('/subjects/').catch(() => []),
+        fetchApi('/academic/sections/').catch(() => []),
+        fetchApi('/academic/semesters/').catch(() => []),
+        fetchApi('/programs/').catch(() => [])
       ]);
-      setAllocations(allocs);
-      setFaculty(facs);
-      setSubjects(subs);
-      setSections(secs);
-      setSemesters(sems);
-      setPrograms(progs);
+      setAllocations(Array.isArray(allocs) ? allocs : []);
+      setFaculty(Array.isArray(facs) ? facs : []);
+      setSubjects(Array.isArray(subs) ? subs : []);
+      setSections(Array.isArray(secs) ? secs : []);
+      setSemesters(Array.isArray(sems) ? sems : []);
+      setPrograms(Array.isArray(progs) ? progs : []);
       
-      if (facs.length > 0) setNewFacId(facs[0].id);
-      if (subs.length > 0) setNewSubIds([subs[0].id]);
-      if (secs.length > 0) {
+      if (Array.isArray(facs) && facs.length > 0) setNewFacId(facs[0].id);
+      if (Array.isArray(subs) && subs.length > 0) setNewSubIds([subs[0].id]);
+      if (Array.isArray(secs) && secs.length > 0) {
           setNewSecIds([secs[0].id]);
           setNewSemId(secs[0].semester_id);
       }
@@ -70,7 +72,6 @@ export default function Allocations() {
       await fetchApi('/allocations/bulk', {
         method: 'POST',
         body: JSON.stringify({
-          institution_id: DEFAULT_INSTITUTION_ID,
           faculty_id: newFacId,
           subject_ids: newSubIds,
           section_ids: newSecIds
@@ -119,9 +120,20 @@ export default function Allocations() {
           <h1 className="text-2xl font-bold text-on-background tracking-tight">Course Allocations</h1>
           <p className="text-sm text-on-surface-variant mt-1">Assign teachers to specific subjects and student sections.</p>
         </div>
-        <button onClick={() => setIsModalOpen(true)} className="flex items-center gap-2 bg-primary text-on-primary px-4 py-2 rounded-xl text-sm font-medium hover:bg-primary-fixed-variant shadow-none transition-all active:scale-95">
-          <Plus className="w-4 h-4" /> Add Allocation
-        </button>
+        <div className="flex items-center gap-2">
+          <button 
+            onClick={() => setIsImportModalOpen(true)}
+            className="flex items-center gap-2 bg-surface-container-high text-on-surface px-4 py-2 rounded-xl text-sm font-medium hover:bg-surface-container-highest shadow-none transition-all active:scale-95 border border-outline-variant/30"
+          >
+            <FileSpreadsheet className="w-4 h-4" /> Import Excel
+          </button>
+          <button 
+            onClick={() => setIsModalOpen(true)} 
+            className="flex items-center gap-2 bg-primary text-on-primary px-4 py-2 rounded-xl text-sm font-medium hover:bg-primary-fixed-variant shadow-none transition-all active:scale-95"
+          >
+            <Plus className="w-4 h-4" /> Add Allocation
+          </button>
+        </div>
       </div>
 
       <div className="bg-surface-container-lowest border border-outline-variant/30 rounded-2xl shadow-none overflow-hidden mb-6">
@@ -388,6 +400,12 @@ export default function Allocations() {
         </form>
       </Modal>
 
+      <ExcelImportModal
+        isOpen={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
+        entityName="Allocations"
+        onSuccess={loadData}
+      />
     </div>
   );
 }

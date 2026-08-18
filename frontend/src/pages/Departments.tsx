@@ -43,8 +43,7 @@ export default function Departments() {
       const payload = {
         name: newName,
         code: newCode,
-        hod: newHod,
-        institution_id: DEFAULT_INSTITUTION_ID
+        hod: newHod
       };
 
       if (editingId) {

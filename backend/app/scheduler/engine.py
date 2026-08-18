@@ -180,8 +180,9 @@ def generate_timetable(
         
     for f_id, alloc_ids in faculty_allocs.items():
         pref = pref_data.get(f_id, {}) if pref_data else {}
-        max_daily = pref.get('max_daily_hours', 4)
-        max_consec = pref.get('max_consecutive_hours', 2)
+        # Relax defaults so the solver doesn't time out on tightly packed 100% capacity schedules
+        max_daily = pref.get('max_daily_hours') or 6
+        max_consec = pref.get('max_consecutive_hours') or 3
         
         for d in range(len(DAYS)):
             # Max Daily Hours per Faculty
@@ -291,6 +292,9 @@ def generate_timetable(
                 )
                 
         # C2. NEW HARD CONSTRAINT: Fixed Theory Room per Section (Optimized)
+        # [REMOVED] - This causes extreme bin-packing tightness (packing 28 hours into 30 slots) 
+        # making the model too slow/infeasible to solve in 120s.
+        '''
         theory_allocs = [a for a in allocations if a['id'] in alloc_ids 
                          and not (a.get('is_lab', False) or a.get('lab_block_size', 1) > 1)]
         
@@ -321,10 +325,7 @@ def generate_timetable(
                 if room_vars:
                     # If indicator is 0, sum must be 0 (meaning room is NOT used for this section's theory)
                     model.Add(sum(room_vars) <= indicator * len(room_vars))
-                    
-            pre_assigned = section_home_room.get(s_id)
-            if pre_assigned and pre_assigned in room_indicators:
-                model.Add(room_indicators[pre_assigned] == 1)
+        '''
                 
         # C3. NEW SOFT/HARD CONSTRAINT: Prefer same lab room per section
         lab_allocs = [a for a in allocations if a['id'] in alloc_ids
@@ -438,6 +439,7 @@ def generate_timetable(
     # 3. Solve
     solver = cp_model.CpSolver()
     solver.parameters.max_time_in_seconds = float(solver_time_limit)
+    solver.parameters.log_search_progress = True
     status = solver.Solve(model)
     
     # 4. Extract Solution

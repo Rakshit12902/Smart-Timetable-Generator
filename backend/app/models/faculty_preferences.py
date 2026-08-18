@@ -7,6 +7,7 @@ class FacultyPreference(Base):
     __tablename__ = 'faculty_preferences'
     
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    institution_id = Column(String(36), ForeignKey('institutions.id'), nullable=True)
     faculty_id = Column(String(36), ForeignKey('faculty.id', ondelete='CASCADE'), index=True, nullable=False, unique=True)
     
     # Store preferred and unpreferred slots as JSON arrays.

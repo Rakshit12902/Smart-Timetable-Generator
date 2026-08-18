@@ -1,13 +1,16 @@
-import { BookOpen, Users, Clock, Plus, Trash2, ArrowRight, Layers, Edit2, Beaker, CheckCircle2, Search, MonitorPlay } from 'lucide-react';
+import { BookOpen, Users, Clock, Plus, Trash2, ArrowRight, Layers, Edit2, Beaker, CheckCircle2, Search, MonitorPlay, FileSpreadsheet } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import Modal from '../components/Modal';
+import ExcelImportModal from '../components/ExcelImportModal';
 import { fetchApi, DEFAULT_INSTITUTION_ID } from '../api';
 import { useAuthStore } from '../store/authStore';
 
 export default function Subjects() {
   const { contextId } = useAuthStore();
   const [subjects, setSubjects] = useState<any[]>([]);
+  const [programs, setPrograms] = useState<any[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -18,6 +21,7 @@ export default function Subjects() {
   const [newPracticalHours, setNewPracticalHours] = useState('0');
   const [newTutorialHours, setNewTutorialHours] = useState('1');
   const [newSemester, setNewSemester] = useState('1');
+  const [newProgramId, setNewProgramId] = useState('');
   const [newType, setNewType] = useState('Theory');
   const [reqRoomType, setReqRoomType] = useState('Classroom');
   
@@ -27,12 +31,12 @@ export default function Subjects() {
 
   useEffect(() => {
     loadSubjects();
+    loadPrograms();
   }, []);
 
   const loadSubjects = async () => {
     try {
       const data = await fetchApi('/subjects/');
-      // Ideally filter by departmentId
       setSubjects(data);
     } catch (err) {
       console.error(err);
@@ -41,23 +45,34 @@ export default function Subjects() {
     }
   };
 
+  const loadPrograms = async () => {
+    try {
+      const data = await fetchApi('/programs/');
+      setPrograms(data);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
   const handleCreateOrUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
     
     try {
-      const payload = {
+      const payload: any = {
         code: newCode,
         name: newName,
         credits: parseInt(newCredits, 10),
         lecture_hours: parseInt(newLectureHours, 10),
         practical_hours: parseInt(newPracticalHours, 10),
         tutorial_hours: parseInt(newTutorialHours, 10),
-        // Mock tutorial, room, equip if not in backend yet
         semester: parseInt(newSemester, 10),
         type: newType,
-        institution_id: DEFAULT_INSTITUTION_ID,
-        department_id: departmentId
+        program_id: newProgramId || null
       };
+
+      if (departmentId) {
+        payload.department_id = departmentId;
+      }
 
       if (editingId) {
         await fetchApi(`/subjects/${editingId}`, { method: 'PUT', body: JSON.stringify(payload) });
@@ -92,6 +107,7 @@ export default function Subjects() {
     setNewPracticalHours((subject.practical_hours || 0).toString());
     setNewTutorialHours((subject.tutorial_hours || 0).toString());
     setNewSemester((subject.semester || 1).toString());
+    setNewProgramId(subject.program_id || '');
     setNewType(subject.type || 'Theory');
     setIsModalOpen(true);
   };
@@ -121,12 +137,20 @@ export default function Subjects() {
           <h1 className="text-3xl font-bold text-on-surface tracking-tight">Subjects</h1>
           <p className="text-sm text-on-surface-variant mt-1">Manage subjects, credits, and resource requirements.</p>
         </div>
-        <button 
-          onClick={() => { resetForm(); setIsModalOpen(true); }}
-          className="flex items-center gap-2 bg-primary text-on-primary px-4 py-2 rounded-xl font-medium hover:bg-primary/90 shadow-sm transition-all active:scale-95"
-        >
-          <Plus className="w-4 h-4" /> Add Subject
-        </button>
+        <div className="flex items-center gap-2">
+          <button 
+            onClick={() => setIsImportModalOpen(true)}
+            className="flex items-center gap-2 bg-surface-container-high text-on-surface px-4 py-2 rounded-xl font-medium hover:bg-surface-container-highest shadow-sm transition-all active:scale-95 border border-outline-variant/30"
+          >
+            <FileSpreadsheet className="w-4 h-4" /> Import Excel
+          </button>
+          <button 
+            onClick={() => { resetForm(); setIsModalOpen(true); }}
+            className="flex items-center gap-2 bg-primary text-on-primary px-4 py-2 rounded-xl font-medium hover:bg-primary/90 shadow-sm transition-all active:scale-95"
+          >
+            <Plus className="w-4 h-4" /> Add Subject
+          </button>
+        </div>
       </div>
 
       <div className="bg-surface-container border border-outline-variant/30 rounded-2xl shadow-none overflow-hidden p-6">
@@ -249,6 +273,19 @@ export default function Subjects() {
               className="w-full rounded-xl border border-outline-variant/50 py-2 px-3 text-on-surface bg-surface-container-lowest focus:ring-1 focus:ring-primary outline-none"
             />
           </div>
+          <div>
+            <label className="block text-sm font-medium text-on-surface mb-1">Program</label>
+            <select 
+              value={newProgramId}
+              onChange={(e) => setNewProgramId(e.target.value)}
+              className="w-full rounded-xl border border-outline-variant/50 py-2 px-3 text-on-surface bg-surface-container-lowest focus:ring-1 focus:ring-primary outline-none"
+            >
+              <option value="">All Programs (General)</option>
+              {programs.map((p: any) => (
+                <option key={p.id} value={p.id}>{p.name} ({p.code})</option>
+              ))}
+            </select>
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="block text-sm font-medium text-on-surface mb-1">Code</label>
@@ -354,6 +391,13 @@ export default function Subjects() {
           </div>
         </form>
       </Modal>
+
+      <ExcelImportModal
+        isOpen={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
+        entityName="Subjects"
+        onSuccess={loadSubjects}
+      />
     </div>
   );
 }

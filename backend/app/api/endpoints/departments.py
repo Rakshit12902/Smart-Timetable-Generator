@@ -101,9 +101,12 @@ async def create_department(department: DepartmentCreate, db: AsyncSession = Dep
         
         if not existing_user:
             from app.core.security import get_password_hash
+            import random, string
+            from app.services.email_service import EmailService
             name_parts = (department.hod_name or "HOD").split(" ", 1)
             f_name = name_parts[0]
             l_name = name_parts[1] if len(name_parts) > 1 else db_department.code
+            setup_code = ''.join(random.choices(string.ascii_uppercase + string.digits, k=6))
             
             new_dept_admin = User(
                 email=department.hod,
@@ -112,13 +115,15 @@ async def create_department(department: DepartmentCreate, db: AsyncSession = Dep
                 department_id=db_department.id,
                 first_name=f_name,
                 last_name=l_name,
-                hashed_password=get_password_hash("password123"), # Default password as requested
-                access_code=None,
+                hashed_password=None,  # No default password — user sets via access code
+                access_code=setup_code,
             )
             db.add(new_dept_admin)
+            await EmailService.send_setup_code(department.hod, setup_code, f_name, context="DEPT_ADMIN")
     
     from app.models.audit import AuditLog
     audit = AuditLog(
+        institution_id=current_user.institution_id,
         user_id=str(current_user.id),
         user_name=f"{current_user.first_name} {current_user.last_name}",
         user_role=getattr(current_user.role, 'value', str(current_user.role)),
@@ -141,6 +146,7 @@ async def delete_department(department_id: UUID, db: AsyncSession = Depends(get_
         
     from app.models.audit import AuditLog
     audit = AuditLog(
+        institution_id=current_user.institution_id,
         user_id=str(current_user.id),
         user_name=f"{current_user.first_name} {current_user.last_name}",
         user_role=getattr(current_user.role, 'value', str(current_user.role)),
@@ -177,9 +183,12 @@ async def update_department(department_id: UUID, department: DepartmentCreate, d
         
         if not existing_user:
             from app.core.security import get_password_hash
+            import random, string
+            from app.services.email_service import EmailService
             name_parts = (department.hod_name or "HOD").split(" ", 1)
             f_name = name_parts[0]
             l_name = name_parts[1] if len(name_parts) > 1 else db_department.code
+            setup_code = ''.join(random.choices(string.ascii_uppercase + string.digits, k=6))
             
             new_dept_admin = User(
                 email=department.hod,
@@ -188,13 +197,15 @@ async def update_department(department_id: UUID, department: DepartmentCreate, d
                 department_id=db_department.id,
                 first_name=f_name,
                 last_name=l_name,
-                hashed_password=get_password_hash("password123"), # Default password as requested
-                access_code=None,
+                hashed_password=None,  # No default password — user sets via access code
+                access_code=setup_code,
             )
             db.add(new_dept_admin)
+            await EmailService.send_setup_code(department.hod, setup_code, f_name, context="DEPT_ADMIN")
         
     from app.models.audit import AuditLog
     audit = AuditLog(
+        institution_id=current_user.institution_id,
         user_id=str(current_user.id),
         user_name=f"{current_user.first_name} {current_user.last_name}",
         user_role=getattr(current_user.role, 'value', str(current_user.role)),
@@ -242,9 +253,15 @@ async def read_department_stats(department_id: UUID, db: AsyncSession = Depends(
     from app.models.core import Program
     from app.models.infrastructure import Room
     
-    faculty_count = await db.execute(select(func.count(Faculty.id)).where(Faculty.department_id == department_id, Faculty.deleted_at == None))
-    program_count = await db.execute(select(func.count(Program.id)).where(Program.department_id == department_id, Program.deleted_at == None))
-    room_count = await db.execute(select(func.count(Room.id)).where(Room.department_id == department_id, Room.deleted_at == None))
+    # Verify department belongs to current user's institution
+    dept_res = await db.execute(select(Department).where(Department.institution_id == current_user.institution_id).where(Department.id == department_id).where(Department.deleted_at == None))
+    dept_obj = dept_res.scalars().first()
+    if not dept_obj:
+        raise HTTPException(status_code=404, detail="Department not found")
+
+    faculty_count = await db.execute(select(func.count(Faculty.id)).where(Faculty.institution_id == current_user.institution_id, Faculty.department_id == department_id, Faculty.deleted_at == None))
+    program_count = await db.execute(select(func.count(Program.id)).where(Program.institution_id == current_user.institution_id, Program.department_id == department_id, Program.deleted_at == None))
+    room_count = await db.execute(select(func.count(Room.id)).where(Room.institution_id == current_user.institution_id, Room.department_id == department_id, Room.deleted_at == None))
     
     return {
         "faculty_count": faculty_count.scalar() or 0,

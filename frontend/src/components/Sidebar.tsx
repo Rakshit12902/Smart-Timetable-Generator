@@ -1,4 +1,4 @@
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { 
   LayoutDashboard, 
   Building2, 
@@ -14,45 +14,22 @@ import {
   Sliders,
   ArrowLeftRight,
   ClipboardList,
-  Crown
+  Crown,
 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 
 export default function Sidebar() {
   const location = useLocation();
+  const navigate = useNavigate();
   const { role, contextName, logout } = useAuthStore();
 
+  const handleLogout = () => {
+    logout();
+    navigate('/login');
+  };
+
   const getNavSections = () => {
-    if (role === 'Student') {
-      return [
-        {
-          title: 'MY SCHEDULE',
-          items: [
-            { icon: LayoutDashboard, label: "Today's Schedule", path: '/dashboard' },
-            { icon: CalendarDays, label: 'Weekly Timetable', path: '/timetable' },
-          ]
-        },
-        {
-          title: 'ACADEMICS',
-          items: [
-            { icon: BookOpen, label: 'My Subjects', path: '/student/subjects' },
-            { icon: Users, label: 'My Faculty', path: '/student/faculty' },
-          ]
-        },
-        {
-          title: 'CAMPUS',
-          items: [
-            { icon: DoorOpen, label: 'Rooms & Locations', path: '/student/rooms' },
-          ]
-        },
-        {
-          title: 'SYSTEM',
-          items: [
-            { icon: Settings, label: 'Settings', path: '/settings' },
-          ]
-        }
-      ];
-    } else if (role === 'Faculty') {
+    if (role === 'Faculty') {
       return [
         {
           title: 'MAIN',
@@ -72,7 +49,7 @@ export default function Sidebar() {
         {
           title: 'MY SCHEDULE',
           items: [
-            { icon: CalendarDays, label: 'Today\'s Classes', path: '/today' },
+            { icon: CalendarDays, label: "Today's Classes", path: '/today' },
             { icon: CalendarDays, label: 'Weekly Timetable', path: '/timetable' },
           ]
         },
@@ -80,21 +57,19 @@ export default function Sidebar() {
           title: 'INPUTS',
           items: [
             { icon: Sliders, label: 'Availability', path: '/availability' },
-            { icon: Settings, label: 'Preferences', path: '/preferences' },
           ]
         },
         {
-          title: 'REQUESTS & ISSUES',
+          title: 'REQUESTS',
           items: [
             { icon: ArrowLeftRight, label: 'Change Requests', path: '/requests/change' },
-            { icon: ClipboardList, label: 'Report Issue', path: '/requests/issue' },
-            { icon: BookOpen, label: 'My Requests', path: '/requests' },
+            { icon: ClipboardList, label: 'My Requests', path: '/requests' },
           ]
         },
         {
-          title: 'UPDATES',
+          title: 'SYSTEM',
           items: [
-            { icon: BookOpen, label: 'Announcements', path: '/announcements' },
+            { icon: Settings, label: 'Settings', path: '/settings' },
           ]
         }
       ];
@@ -109,7 +84,7 @@ export default function Sidebar() {
         ]
       }];
     } else {
-      // Department Admin
+      // Department Admin (Admin / DEPT_ADMIN)
       return [
         {
           title: 'MAIN',
@@ -173,7 +148,8 @@ export default function Sidebar() {
               </h3>
             )}
             {section.items.map((item) => {
-              const isActive = location.pathname.startsWith(item.path);
+              const isActive = location.pathname === item.path || 
+                (item.path !== '/dashboard' && location.pathname.startsWith(item.path));
               return (
                 <Link
                   key={item.path}
@@ -198,7 +174,7 @@ export default function Sidebar() {
           <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${role === 'SuperAdmin' ? 'bg-amber-500/20 text-amber-500' : 'bg-primary-container text-on-primary-container'}`}>
             {role === 'SuperAdmin' ? <Crown className="w-4 h-4" /> : (
               <span className="font-medium text-sm">
-                {role === 'Admin' ? 'A' : (role ? role.charAt(0) : '?')}
+                {role === 'Admin' ? 'A' : role === 'Faculty' ? 'F' : (role ? role.charAt(0) : '?')}
               </span>
             )}
           </div>
@@ -210,14 +186,13 @@ export default function Sidebar() {
           </div>
         </div>
         
-        <Link 
-          to="/login" 
-          onClick={logout}
+        <button
+          onClick={handleLogout}
           className="p-2 text-outline hover:text-error hover:bg-error-container/20 rounded-lg transition-colors flex-shrink-0"
           title="Logout"
         >
           <LogOut className="w-5 h-5" />
-        </Link>
+        </button>
       </div>
     </aside>
   );

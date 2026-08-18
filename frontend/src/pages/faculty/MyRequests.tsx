@@ -23,7 +23,7 @@ export default function MyRequests() {
           id: s.id.substring(0, 8),
           type: 'Timetable Change (Swap)',
           date: new Date(s.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
-          desc: `Swap ${s.source_subject} (${s.source_day} ${s.source_time}) with ${s.target_subject} (${s.target_day} ${s.target_time})`,
+          desc: `Swap ${s.source_subject || 'Class'} (${s.source_day || ''} ${s.source_time || ''}) with ${s.target_subject || 'Class'} (${s.target_day || ''} ${s.target_time || ''})`,
           status: s.status === 'PENDING' ? 'Pending' : s.status === 'APPROVED' ? 'Approved' : 'Rejected',
           rawStatus: s.status
         }));

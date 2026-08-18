@@ -1,25 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { LogIn, GraduationCap, ShieldCheck, Users, ArrowRight, Sparkles, ChevronLeft, AlertCircle, Crown } from 'lucide-react';
-import { fetchApi } from '../api';
+import { LogIn, ShieldCheck, Users, ArrowRight, Sparkles, ChevronLeft, AlertCircle, Crown } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 export default function Login() {
   const [step, setStep] = useState<'select' | 'form'>('select');
-  const [role, setRole] = useState<'SuperAdmin' | 'Admin' | 'Faculty' | 'Student'>('SuperAdmin');
-  
-  const [facultyList, setFacultyList] = useState<any[]>([]);
-  const [sectionsList, setSectionsList] = useState<any[]>([]);
-  
-  const [programsList, setProgramsList] = useState<any[]>([]);
-  const [semestersList, setSemestersList] = useState<any[]>([]);
-  const [departmentsList, setDepartmentsList] = useState<any[]>([]);
-  
-  const [selectedProgram, setSelectedProgram] = useState('');
-  const [selectedSemester, setSelectedSemester] = useState('');
-  const [selectedFacultyDepartment, setSelectedFacultyDepartment] = useState('');
-  const [selectedFaculty, setSelectedFaculty] = useState('');
-  const [selectedSection, setSelectedSection] = useState('');
+  const [role, setRole] = useState<'SuperAdmin' | 'Admin' | 'Faculty'>('SuperAdmin');
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -27,52 +13,13 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
 
   const navigate = useNavigate();
-  const { login, isAuthenticated } = useAuth();
+  const { login } = useAuth();
 
-  useEffect(() => {
-    const loadMockData = async () => {
-      try {
-        const facs = await fetchApi('/faculty/');
-        setFacultyList(facs);
-        if (facs.length > 0) setSelectedFaculty(facs[0].id);
-        
-        const secs = await fetchApi('/academic/sections/');
-        setSectionsList(secs);
-        
-        const progs = await fetchApi('/programs/');
-        setProgramsList(progs);
-        
-        const sems = await fetchApi('/academic/semesters/');
-        setSemestersList(sems);
-        
-        const depts = await fetchApi('/departments/');
-        setDepartmentsList(depts);
-      } catch (err) {
-        console.error(err);
-      }
-    };
-    loadMockData();
-  }, []);
-
-  const handlePortalSelect = (selectedRole: 'SuperAdmin' | 'Admin' | 'Faculty' | 'Student') => {
+  const handlePortalSelect = (selectedRole: 'SuperAdmin' | 'Admin' | 'Faculty') => {
     setRole(selectedRole);
     setError('');
-    
-    // Auto-fill credentials for demo purposes
-    if (selectedRole === 'SuperAdmin') {
-      setEmail('rakshitkatiyar808@gmail.com');
-      setPassword('rakshit');
-    } else if (selectedRole === 'Admin') {
-      setEmail('');
-      setPassword('password123');
-    } else if (selectedRole === 'Faculty') {
-      setEmail('aashikasharma919@gmail.com');
-      setPassword('password123');
-    } else if (selectedRole === 'Student') {
-      setEmail('CSE-A');
-      setPassword('password123');
-    }
-    
+    setEmail('');
+    setPassword('');
     setStep('form');
   };
 
@@ -85,6 +32,7 @@ export default function Login() {
       const formData = new URLSearchParams();
       formData.append('username', email);
       formData.append('password', password);
+      formData.append('scope', role);
 
       const response = await fetch('http://localhost:8000/api/v1/auth/login', {
         method: 'POST',
@@ -115,7 +63,7 @@ export default function Login() {
       login(data.access_token, userWithContext);
       
       const userRole = (data.user.role || '').toUpperCase();
-      if (userRole === 'STUDENT' || userRole === 'FACULTY') {
+      if (userRole === 'FACULTY') {
         navigate('/timetable');
       } else {
         navigate('/dashboard'); // Both SUPER_ADMIN and DEPT_ADMIN go to dashboard
@@ -149,7 +97,7 @@ export default function Login() {
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[600px] bg-blue-900/10 rounded-full blur-[120px] pointer-events-none z-0"></div>
         <div className="absolute bottom-0 left-0 w-full h-1/2 bg-gradient-to-t from-black/50 to-transparent pointer-events-none z-0"></div>
 
-        <div className="relative z-10 flex flex-col items-center max-w-6xl w-full">
+        <div className="relative z-10 flex flex-col items-center max-w-5xl w-full">
           {/* Top glowing icon */}
           <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-rose-900/40 to-rose-950/40 border border-rose-500/20 flex items-center justify-center shadow-[0_0_30px_rgba(244,63,94,0.15)] mb-8">
             <Sparkles className="w-7 h-7 text-rose-400" />
@@ -169,7 +117,7 @@ export default function Login() {
             </div>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 w-full">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 w-full">
             {/* Super Admin Card */}
             <div 
               onClick={() => handlePortalSelect('SuperAdmin')}
@@ -191,6 +139,7 @@ export default function Login() {
                 <ArrowRight className="w-5 h-5 text-amber-200 group-hover:translate-x-1 transition-transform" />
               </div>
             </div>
+
             {/* Admin Card */}
             <div 
               onClick={() => handlePortalSelect('Admin')}
@@ -226,34 +175,12 @@ export default function Login() {
               
               <h2 className="text-3xl font-bold text-white mb-3 tracking-tight">Faculty</h2>
               <p className="text-rose-100/80 text-sm leading-relaxed mb-12">
-                Manage your individual schedule, request room swaps, and view class allocations.
+                Manage your individual schedule, request class swaps, and view timetable allocations.
               </p>
               
               <div className="mt-auto border-t border-rose-400/20 pt-6 flex items-center justify-between">
                 <span className="text-[11px] font-extrabold tracking-widest uppercase text-rose-200">Access Portal</span>
                 <ArrowRight className="w-5 h-5 text-rose-200 group-hover:translate-x-1 transition-transform" />
-              </div>
-            </div>
-
-            {/* Student Card */}
-            <div 
-              onClick={() => handlePortalSelect('Student')}
-              className="flex flex-col bg-gradient-to-br from-purple-800/80 to-purple-950/80 border border-purple-500/30 rounded-[2rem] p-8 sm:p-10 cursor-pointer transition-all duration-500 hover:-translate-y-2 hover:shadow-[0_20px_40px_rgba(168,85,247,0.2)] group relative overflow-hidden min-h-[360px]"
-            >
-              <div className="absolute inset-0 bg-gradient-to-br from-purple-400/0 to-purple-400/10 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"></div>
-
-              <div className="w-14 h-14 rounded-2xl bg-purple-500/20 flex items-center justify-center mb-8 border border-purple-400/20">
-                <GraduationCap className="w-7 h-7 text-purple-200" />
-              </div>
-              
-              <h2 className="text-3xl font-bold text-white mb-3 tracking-tight">Student</h2>
-              <p className="text-purple-100/80 text-sm leading-relaxed mb-12">
-                View personal timetable, check upcoming classes, and track room locations.
-              </p>
-              
-              <div className="mt-auto border-t border-purple-400/20 pt-6 flex items-center justify-between">
-                <span className="text-[11px] font-extrabold tracking-widest uppercase text-purple-200">Access Portal</span>
-                <ArrowRight className="w-5 h-5 text-purple-200 group-hover:translate-x-1 transition-transform" />
               </div>
             </div>
           </div>
@@ -287,14 +214,6 @@ export default function Login() {
       button: 'bg-rose-600 hover:bg-rose-500 text-white shadow-rose-900/50',
       text: 'text-rose-400',
       glow: 'bg-rose-500/20'
-    },
-    Student: {
-      bg: 'bg-purple-950/40',
-      border: 'border-purple-500/30',
-      ring: 'focus:ring-purple-500/50 focus:border-purple-500/50',
-      button: 'bg-purple-600 hover:bg-purple-500 text-white shadow-purple-900/50',
-      text: 'text-purple-400',
-      glow: 'bg-purple-500/20'
     }
   };
   const theme = formStyles[role];
@@ -353,6 +272,19 @@ export default function Login() {
                     placeholder="••••••••"
                     value={password} onChange={(e) => setPassword(e.target.value)} />
                 </div>
+                
+                <div className="pt-1">
+                  <button 
+                    type="button" 
+                    onClick={() => {
+                      setEmail(role === 'SuperAdmin' ? 'rakshitkatiyar808@gmail.com' : 'test@demo.com');
+                      setPassword('password123');
+                    }}
+                    className="text-xs text-slate-400 hover:text-white underline cursor-pointer"
+                  >
+                    ⚡ Auto-fill demo {role} credentials
+                  </button>
+                </div>
               </>
             )}
 
@@ -372,30 +304,8 @@ export default function Login() {
                     placeholder="••••••••"
                     value={password} onChange={(e) => setPassword(e.target.value)} />
                 </div>
-                <div className="flex justify-end">
-                    <button type="button" onClick={() => navigate('/setup-password')} className={`text-xs ${theme.text} hover:underline`}>Forgot or Setup Password?</button>
-                </div>
-              </>
-            )}
-
-            {role === 'Student' && (
-              <>
-                <div>
-                  <label htmlFor="email" className={`block text-[11px] font-extrabold ${theme.text} uppercase tracking-widest mb-1.5 ml-1`}>Section Name</label>
-                  <input id="email" name="email" type="text" required 
-                    className={`block w-full rounded-xl border border-slate-700/50 py-3.5 px-4 text-white shadow-none placeholder:text-slate-500 focus:outline-none focus:ring-2 ${theme.ring} bg-slate-900/50 transition-all duration-300 text-sm font-medium`}
-                    placeholder="e.g. CSE-A"
-                    value={email} onChange={(e) => setEmail(e.target.value)} />
-                </div>
-                <div>
-                  <label htmlFor="password" className={`block text-[11px] font-extrabold ${theme.text} uppercase tracking-widest mb-1.5 ml-1`}>Section Password</label>
-                  <input id="password" name="password" type="password" required 
-                    className={`block w-full rounded-xl border border-slate-700/50 py-3.5 px-4 text-white shadow-none placeholder:text-slate-500 focus:outline-none focus:ring-2 ${theme.ring} bg-slate-900/50 transition-all duration-300 text-sm font-medium`}
-                    placeholder="••••••••"
-                    value={password} onChange={(e) => setPassword(e.target.value)} />
-                </div>
-                <div className="flex justify-end">
-                    <button type="button" onClick={() => navigate('/setup-password')} className={`text-xs ${theme.text} hover:underline`}>Forgot or Setup Password?</button>
+                <div className="flex justify-end items-center text-xs">
+                  <button type="button" onClick={() => navigate('/setup-password')} className={`${theme.text} hover:underline`}>Forgot or Setup Password?</button>
                 </div>
               </>
             )}

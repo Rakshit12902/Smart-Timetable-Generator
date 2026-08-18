@@ -1,7 +1,10 @@
 import { Sliders, Sun, Moon, MapPin, Settings2, Save } from 'lucide-react';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useAuthStore } from '../../store/authStore';
+import { fetchApi } from '../../api';
 
 export default function MyPreferences() {
+  const { contextId } = useAuthStore();
   const [isSaving, setIsSaving] = useState(false);
   const [preferences, setPreferences] = useState({
     preferredTime: 'morning',
@@ -11,12 +14,33 @@ export default function MyPreferences() {
     preferredRoom: 'Classroom',
   });
 
+  useEffect(() => {
+    if (contextId) {
+      fetchApi(`/preferences/${contextId}`).then(res => {
+        if (res) {
+          setPreferences(prev => ({
+            ...prev,
+            avoidConsecutive: res.max_consecutive_hours <= 2
+          }));
+        }
+      }).catch(console.error);
+    }
+  }, [contextId]);
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!contextId) return;
     setIsSaving(true);
     try {
-      await new Promise(resolve => setTimeout(resolve, 800));
-      // Save preferences to backend
+      await fetchApi(`/preferences/${contextId}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          max_daily_hours: preferences.avoidLast ? 4 : 5,
+          max_consecutive_hours: preferences.avoidConsecutive ? 2 : 3,
+          preferred_slots: [],
+          unpreferred_slots: []
+        })
+      });
     } catch (error) {
       console.error(error);
     } finally {

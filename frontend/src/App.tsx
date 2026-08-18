@@ -9,14 +9,12 @@ import Departments from './pages/Departments';
 import Programs from './pages/Programs';
 import Rooms from './pages/Rooms';
 import Faculty from './pages/Faculty';
-import Students from './pages/Students';
 import Subjects from './pages/Subjects';
 import Semesters from './pages/Semesters';
 import Sections from './pages/Sections';
 import Allocations from './pages/Allocations';
 import Timetable from './pages/Timetable';
 import Settings from './pages/Settings';
-import Preferences from './pages/Preferences';
 import SwapRequests from './pages/SwapRequests';
 import AuditLogs from './pages/AuditLogs';
 import DepartmentProfile from './pages/DepartmentProfile';
@@ -30,14 +28,7 @@ import MySections from './pages/faculty/MySections';
 import MyWorkload from './pages/faculty/MyWorkload';
 import TodaySchedule from './pages/faculty/TodaySchedule';
 import MyAvailability from './pages/faculty/MyAvailability';
-import MyPreferences from './pages/faculty/MyPreferences';
-import ReportIssue from './pages/faculty/ReportIssue';
 import MyRequests from './pages/faculty/MyRequests';
-import Announcements from './pages/faculty/Announcements';
-
-import StudentSubjects from './pages/student/StudentSubjects';
-import StudentFaculty from './pages/student/StudentFaculty';
-import StudentRooms from './pages/student/StudentRooms';
 
 import { AuthProvider, useAuth } from './context/AuthContext';
 
@@ -72,7 +63,6 @@ function App() {
             <Route path="/rooms/:id/availability" element={<RoomAvailability />} />
             <Route path="/faculty" element={<Faculty />} />
             <Route path="/faculty/:id/availability" element={<FacultyAvailability />} />
-            <Route path="/students" element={<Students />} />
             <Route path="/semesters" element={<Semesters />} />
             <Route path="/sections" element={<Sections />} />
             <Route path="/allocations" element={<Allocations />} />
@@ -87,21 +77,10 @@ function App() {
             <Route path="/my-workload" element={<MyWorkload />} />
             <Route path="/today" element={<TodaySchedule />} />
             <Route path="/availability" element={<MyAvailability />} />
-            <Route path="/preferences" element={<MyPreferences />} />
-            
             <Route path="/requests/change" element={<SwapRequests />} />
-            <Route path="/requests/issue" element={<ReportIssue />} />
             <Route path="/requests" element={<MyRequests />} />
             
-            <Route path="/announcements" element={<Announcements />} />
-            
-            {/* Student Specific Routes */}
-            <Route path="/student/subjects" element={<StudentSubjects />} />
-            <Route path="/student/faculty" element={<StudentFaculty />} />
-            <Route path="/student/rooms" element={<StudentRooms />} />
-            
             <Route path="/audit-logs" element={<AuditLogs />} />
-            {/* Add other routes here as they are built */}
           </Route>
         </Routes>
       </Router>

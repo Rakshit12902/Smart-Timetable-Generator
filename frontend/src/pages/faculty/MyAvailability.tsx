@@ -23,7 +23,6 @@ export default function MyAvailability() {
 
   const loadData = async () => {
     try {
-      // Initialize default availability (all available)
       const initialGrid: Record<string, Record<string, AvailabilityState>> = {};
       DAYS.forEach(day => {
         initialGrid[day] = {};
@@ -31,6 +30,24 @@ export default function MyAvailability() {
           initialGrid[day][slot] = 'available';
         });
       });
+
+      if (contextId) {
+        const prefRes = await fetchApi(`/preferences/${contextId}`).catch(() => null);
+        if (prefRes) {
+          (prefRes.preferred_slots || []).forEach((s: any) => {
+            if (initialGrid[s.day]) {
+              const matchedSlot = TIME_SLOTS.find(ts => ts.startsWith(s.start_time));
+              if (matchedSlot) initialGrid[s.day][matchedSlot] = 'preferred';
+            }
+          });
+          (prefRes.unpreferred_slots || []).forEach((s: any) => {
+            if (initialGrid[s.day]) {
+              const matchedSlot = TIME_SLOTS.find(ts => ts.startsWith(s.start_time));
+              if (matchedSlot) initialGrid[s.day][matchedSlot] = 'unavailable';
+            }
+          });
+        }
+      }
       setAvailability(initialGrid);
     } catch (err) {
       console.error(err);
@@ -61,9 +78,10 @@ export default function MyAvailability() {
   const handleSave = async () => {
     setIsSaving(true);
     try {
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      // TODO: Save availability matrix to backend mapping against contextId
+      await fetchApi('/faculty-portal/me/availability', {
+        method: 'POST',
+        body: JSON.stringify({ availability })
+      });
     } catch (err) {
       console.error(err);
     } finally {

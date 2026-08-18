@@ -38,7 +38,7 @@ export default function SetupPassword() {
         method: 'POST',
         body: JSON.stringify({ identifier })
       });
-      setSuccess('Setup code sent to your registered email.');
+      setSuccess('Setup code has been sent to your registered email.');
       setStep('verify');
     } catch (err: any) {
       setError(err.message || 'Failed to request code. Check your identifier.');

@@ -1,7 +1,8 @@
-import { Search, Plus, Edit2, Trash2, DoorOpen, MonitorPlay, Users, Building2, Monitor, Mic, BookOpen, ArrowRight, CheckCircle2, FlaskConical } from 'lucide-react';
+import { Search, Plus, Edit2, Trash2, DoorOpen, MonitorPlay, Users, Building2, Monitor, Mic, BookOpen, ArrowRight, CheckCircle2, FlaskConical, FileSpreadsheet } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import Modal from '../components/Modal';
+import ExcelImportModal from '../components/ExcelImportModal';
 import SearchableSelect from '../components/SearchableSelect';
 import { fetchApi, DEFAULT_INSTITUTION_ID, DEFAULT_BUILDING_ID } from '../api';
 
@@ -9,6 +10,7 @@ export default function Rooms() {
   const [rooms, setRooms] = useState<any[]>([]);
   const [departments, setDepartments] = useState<any[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedType, setExpandedType] = useState<string | null>(null);
   
@@ -48,16 +50,15 @@ export default function Rooms() {
   const handleCreateOrUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const payload = {
-      room_number: newRoomNumber,
-      capacity: parseInt(newCapacity, 10),
-      type: newType,
-      department_id: newDeptId || null,
-      has_projector: newHasProjector,
-      has_smart_board: false,
-      institution_id: DEFAULT_INSTITUTION_ID,
-      building_id: DEFAULT_BUILDING_ID
-    };
+      const payload: any = {
+        room_number: newRoomNumber,
+        capacity: parseInt(newCapacity, 10),
+        type: newType,
+        department_id: newDeptId || null,
+        has_projector: newHasProjector,
+        has_smart_board: false,
+        building_id: DEFAULT_BUILDING_ID
+      };
 
 
       if (editingId) {
@@ -128,12 +129,20 @@ export default function Rooms() {
           <h1 className="text-2xl font-bold text-on-background tracking-tight">Rooms & Labs</h1>
           <p className="text-sm text-on-surface-variant mt-1">Manage physical infrastructure and capacity.</p>
         </div>
-        <button 
-          onClick={() => { resetForm(); setIsModalOpen(true); }}
-          className="flex items-center gap-2 bg-primary text-on-primary px-4 py-2 rounded-xl text-sm font-medium hover:bg-primary-fixed-variant shadow-none transition-all active:scale-95"
-        >
-          <Plus className="w-4 h-4" /> Add Room
-        </button>
+        <div className="flex items-center gap-2">
+          <button 
+            onClick={() => setIsImportModalOpen(true)}
+            className="flex items-center gap-2 bg-surface-container-high text-on-surface px-4 py-2 rounded-xl text-sm font-medium hover:bg-surface-container-highest shadow-none transition-all active:scale-95 border border-outline-variant/30"
+          >
+            <FileSpreadsheet className="w-4 h-4" /> Import Excel
+          </button>
+          <button 
+            onClick={() => { resetForm(); setIsModalOpen(true); }}
+            className="flex items-center gap-2 bg-primary text-on-primary px-4 py-2 rounded-xl text-sm font-medium hover:bg-primary-fixed-variant shadow-none transition-all active:scale-95"
+          >
+            <Plus className="w-4 h-4" /> Add Room
+          </button>
+        </div>
       </div>
 
       <div className="bg-surface-container-lowest border border-outline-variant/30 rounded-2xl shadow-none overflow-hidden">
@@ -406,6 +415,13 @@ export default function Rooms() {
           </div>
         </form>
       </Modal>
+
+      <ExcelImportModal
+        isOpen={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
+        entityName="Rooms"
+        onSuccess={loadRooms}
+      />
     </div>
   );
 }

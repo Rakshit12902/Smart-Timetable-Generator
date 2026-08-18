@@ -1,6 +1,7 @@
-import { Calendar, Search, Plus, Trash2, ArrowRight, Layers, CheckCircle2, BookOpen, Clock } from 'lucide-react';
+import { Calendar, Search, Plus, Trash2, ArrowRight, Layers, CheckCircle2, BookOpen, Clock, FileSpreadsheet } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import Modal from '../components/Modal';
+import ExcelImportModal from '../components/ExcelImportModal';
 import { fetchApi, DEFAULT_INSTITUTION_ID } from '../api';
 
 export default function Semesters() {
@@ -8,6 +9,7 @@ export default function Semesters() {
   const [programs, setPrograms] = useState<any[]>([]);
   
   const [isSemesterModalOpen, setIsSemesterModalOpen] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [expandedProgramId, setExpandedProgramId] = useState<string | null>(null);
   
   const [newProgramId, setNewProgramId] = useState('');
@@ -25,12 +27,12 @@ export default function Semesters() {
   const loadData = async () => {
     try {
       const [sems, progs] = await Promise.all([
-        fetchApi('/academic/semesters/'),
-        fetchApi('/programs/')
+        fetchApi('/academic/semesters/').catch(() => []),
+        fetchApi('/programs/').catch(() => [])
       ]);
-      setSemesters(sems);
-      setPrograms(progs);
-      if (progs.length > 0) setNewProgramId(progs[0].id);
+      setSemesters(Array.isArray(sems) ? sems : []);
+      setPrograms(Array.isArray(progs) ? progs : []);
+      if (Array.isArray(progs) && progs.length > 0) setNewProgramId(progs[0].id);
     } catch (err) {
       console.error(err);
     } finally {
@@ -44,11 +46,9 @@ export default function Semesters() {
       await fetchApi('/academic/semesters/', {
         method: 'POST',
         body: JSON.stringify({
-          institution_id: DEFAULT_INSTITUTION_ID,
           program_id: newProgramId,
           semester_number: parseInt(newSemesterNumber),
           type: newSemesterType
-          // Ideally dates go here too, if API supports it
         })
       });
       setIsSemesterModalOpen(false);
@@ -85,12 +85,20 @@ export default function Semesters() {
               <h1 className="text-3xl font-bold text-on-surface tracking-tight">Semesters</h1>
               <p className="text-on-surface-variant mt-1">Manage academic terms for each of your programs.</p>
             </div>
-            <button 
-              onClick={() => setIsSemesterModalOpen(true)} 
-              className="flex items-center gap-2 bg-primary text-on-primary px-4 py-2 rounded-xl font-medium hover:bg-primary/90 shadow-sm transition-all active:scale-95"
-            >
-              <Plus className="w-4 h-4" /> Add Semester
-            </button>
+            <div className="flex items-center gap-2">
+              <button 
+                onClick={() => setIsImportModalOpen(true)}
+                className="flex items-center gap-2 bg-surface-container-high text-on-surface px-4 py-2 rounded-xl font-medium hover:bg-surface-container-highest shadow-sm transition-all active:scale-95 border border-outline-variant/30"
+              >
+                <FileSpreadsheet className="w-4 h-4" /> Import Excel
+              </button>
+              <button 
+                onClick={() => setIsSemesterModalOpen(true)} 
+                className="flex items-center gap-2 bg-primary text-on-primary px-4 py-2 rounded-xl font-medium hover:bg-primary/90 shadow-sm transition-all active:scale-95"
+              >
+                <Plus className="w-4 h-4" /> Add Semester
+              </button>
+            </div>
           </div>
           
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 mt-6">
@@ -340,6 +348,12 @@ export default function Semesters() {
         </form>
       </Modal>
 
+      <ExcelImportModal
+        isOpen={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
+        entityName="Semesters"
+        onSuccess={loadData}
+      />
     </div>
   );
 }

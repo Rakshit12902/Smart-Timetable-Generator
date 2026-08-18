@@ -1,6 +1,7 @@
-import { GraduationCap, Clock, Layers, Search, Plus, Trash2, Edit2, BookOpen } from 'lucide-react';
+import { GraduationCap, Clock, Layers, Search, Plus, Trash2, Edit2, BookOpen, FileSpreadsheet } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import Modal from '../components/Modal';
+import ExcelImportModal from '../components/ExcelImportModal';
 import { fetchApi, DEFAULT_INSTITUTION_ID } from '../api';
 import { useAuthStore } from '../store/authStore';
 
@@ -8,6 +9,7 @@ export default function Programs() {
   const { contextId } = useAuthStore();
   const [programs, setPrograms] = useState<any[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -45,8 +47,7 @@ export default function Programs() {
         code: newCode,
         duration_years: parseInt(newDuration, 10),
         total_semesters: parseInt(newTotalSemesters, 10),
-        department_id: departmentId,
-        institution_id: DEFAULT_INSTITUTION_ID
+        department_id: departmentId
       };
 
       if (editingId) {
@@ -102,12 +103,20 @@ export default function Programs() {
           <h1 className="text-3xl font-bold text-on-surface tracking-tight">Academic Programs</h1>
           <p className="text-on-surface-variant mt-1">Manage degree programs, durations, and semesters for your department.</p>
         </div>
-        <button 
-          onClick={() => { resetForm(); setIsModalOpen(true); }}
-          className="flex items-center gap-2 bg-primary text-on-primary px-4 py-2 rounded-xl font-medium hover:bg-primary/90 shadow-sm transition-all active:scale-95"
-        >
-          <Plus className="w-4 h-4" /> Add Program
-        </button>
+        <div className="flex items-center gap-2">
+          <button 
+            onClick={() => setIsImportModalOpen(true)}
+            className="flex items-center gap-2 bg-surface-container-high text-on-surface px-4 py-2 rounded-xl font-medium hover:bg-surface-container-highest shadow-sm transition-all active:scale-95 border border-outline-variant/30"
+          >
+            <FileSpreadsheet className="w-4 h-4" /> Import Excel
+          </button>
+          <button 
+            onClick={() => { resetForm(); setIsModalOpen(true); }}
+            className="flex items-center gap-2 bg-primary text-on-primary px-4 py-2 rounded-xl font-medium hover:bg-primary/90 shadow-sm transition-all active:scale-95"
+          >
+            <Plus className="w-4 h-4" /> Add Program
+          </button>
+        </div>
       </div>
 
       <div className="bg-surface-container border border-outline-variant/30 rounded-2xl shadow-none overflow-hidden p-6">
@@ -264,6 +273,13 @@ export default function Programs() {
           </div>
         </form>
       </Modal>
+
+      <ExcelImportModal
+        isOpen={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
+        entityName="Programs"
+        onSuccess={loadPrograms}
+      />
     </div>
   );
 }

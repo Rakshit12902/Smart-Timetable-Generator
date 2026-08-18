@@ -22,6 +22,7 @@ export default function DepartmentAdminDashboard() {
     softConflicts: 0
   });
   const [recentActivity, setRecentActivity] = useState<any[]>([]);
+  const [lastImportResult, setLastImportResult] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -30,18 +31,46 @@ export default function DepartmentAdminDashboard() {
       try {
         setLoading(true);
         const [statsData, activityData] = await Promise.all([
-          getAdminStats(),
-          getAdminRecentActivity()
+          getAdminStats().catch(() => ({
+            faculty: 0,
+            subjects: 0,
+            sections: 0,
+            rooms: 0,
+            labs: 0,
+            activeTimetables: 0,
+            draftTimetables: 0,
+            hardConflicts: 0,
+            softConflicts: 0
+          })),
+          getAdminRecentActivity().catch(() => [])
         ]);
-        setStats(statsData);
-        setRecentActivity(activityData);
+        setStats(statsData || {
+          faculty: 0,
+          subjects: 0,
+          sections: 0,
+          rooms: 0,
+          labs: 0,
+          activeTimetables: 0,
+          draftTimetables: 0,
+          hardConflicts: 0,
+          softConflicts: 0
+        });
+        setRecentActivity(Array.isArray(activityData) ? activityData : []);
       } catch (err: any) {
-        setError(err.message || 'Failed to load dashboard data');
+        console.error(err);
       } finally {
         setLoading(false);
       }
     };
     fetchData();
+
+    // Load last import result
+    const savedImport = localStorage.getItem('lastImportResult');
+    if (savedImport) {
+      try {
+        setLastImportResult(JSON.parse(savedImport));
+      } catch (e) {}
+    }
   }, []);
 
   if (loading) {
@@ -189,6 +218,56 @@ export default function DepartmentAdminDashboard() {
               )}
             </div>
           </div>
+
+          {lastImportResult && (
+            <div className="mt-8">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-lg font-bold text-on-surface">Recent Import Activity</h2>
+                <span className="text-xs text-on-surface-variant font-medium">
+                  {new Date(lastImportResult.timestamp).toLocaleString()}
+                </span>
+              </div>
+              <div className="bg-surface-container rounded-3xl p-6 border border-outline-variant/30">
+                <div className="flex items-center gap-3 mb-4">
+                  <div className="w-10 h-10 rounded-xl bg-primary/20 text-primary flex items-center justify-center">
+                    <FileText className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-on-surface">{lastImportResult.entity} Import</h3>
+                    <p className="text-sm text-on-surface-variant">Bulk data operation</p>
+                  </div>
+                </div>
+                
+                <div className="flex gap-4 mb-4">
+                  <div className="flex-1 bg-surface-container-lowest p-3 rounded-xl border border-outline-variant/20 text-center">
+                    <p className="text-xl font-bold text-emerald-500">{lastImportResult.inserted}</p>
+                    <p className="text-[10px] uppercase font-bold text-on-surface-variant">Inserted</p>
+                  </div>
+                  <div className="flex-1 bg-surface-container-lowest p-3 rounded-xl border border-outline-variant/20 text-center">
+                    <p className="text-xl font-bold text-blue-500">{lastImportResult.updated}</p>
+                    <p className="text-[10px] uppercase font-bold text-on-surface-variant">Updated</p>
+                  </div>
+                  <div className="flex-1 bg-surface-container-lowest p-3 rounded-xl border border-outline-variant/20 text-center">
+                    <p className="text-xl font-bold text-rose-500">{lastImportResult.errors?.length || 0}</p>
+                    <p className="text-[10px] uppercase font-bold text-on-surface-variant">Errors</p>
+                  </div>
+                </div>
+
+                {lastImportResult.errors && lastImportResult.errors.length > 0 && (
+                  <div className="mt-4 pt-4 border-t border-outline-variant/20">
+                    <h4 className="text-xs font-bold text-on-surface mb-2 flex items-center gap-1">
+                      <AlertTriangle className="w-3.5 h-3.5 text-error" /> Error Summary
+                    </h4>
+                    <ul className="text-xs text-error space-y-1 max-h-24 overflow-y-auto custom-scrollbar bg-error/5 p-2 rounded-lg">
+                      {lastImportResult.errors.map((err: string, i: number) => (
+                        <li key={i}>{err}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Right Sidebar - Status */}

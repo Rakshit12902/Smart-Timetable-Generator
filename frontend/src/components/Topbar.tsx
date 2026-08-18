@@ -2,12 +2,14 @@ import { useState, useEffect, useRef } from 'react';
 import { Bell, Menu, CheckCircle2 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { fetchApi } from '../api';
+import { useNavigate } from 'react-router-dom';
 
 export default function Topbar() {
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [notifications, setNotifications] = useState<any[]>([]);
   const { role, contextId, contextName, logout } = useAuthStore();
+  const navigate = useNavigate();
   const dropdownRef = useRef<HTMLDivElement>(null);
   const notificationsEnabled = localStorage.getItem('notifications') !== 'false';
 
@@ -125,6 +127,7 @@ export default function Topbar() {
               <button 
                 onClick={() => {
                   logout();
+                  navigate('/login');
                 }}
                 className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-error hover:bg-error/10 rounded-xl transition-colors"
               >

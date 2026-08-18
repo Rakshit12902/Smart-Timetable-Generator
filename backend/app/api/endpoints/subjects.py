@@ -12,19 +12,28 @@ from app.schemas.infrastructure import SubjectCreate, SubjectResponse
 
 router = APIRouter()
 
+from typing import List, Optional
+
 @router.get("/", response_model=List[SubjectResponse])
-async def read_subjects(skip: int = 0, limit: int = 100, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
+async def read_subjects(program_id: Optional[UUID] = None, skip: int = 0, limit: int = 100, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
     query = select(Subject).where(Subject.institution_id == current_user.institution_id).where(Subject.deleted_at == None)
     role_val = str(getattr(current_user.role, 'value', current_user.role))
     if role_val in ["ADMIN", "DEPT_ADMIN"] and current_user.department_id:
         query = query.where(Subject.department_id == current_user.department_id)
+        
+    if program_id:
+        query = query.where(Subject.program_id == program_id)
         
     result = await db.execute(query.offset(skip).limit(limit))
     return result.scalars().all()
 
 @router.post("/", response_model=SubjectResponse)
 async def create_subject(subject: SubjectCreate, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
-    db_subject = Subject(**subject.model_dump(exclude={'institution_id'}), institution_id=current_user.institution_id)
+    data = subject.model_dump(exclude={'institution_id'})
+    data['institution_id'] = current_user.institution_id
+    if not data.get('department_id') and current_user.department_id:
+        data['department_id'] = current_user.department_id
+    db_subject = Subject(**data)
     db.add(db_subject)
     await db.commit()
     await db.refresh(db_subject)

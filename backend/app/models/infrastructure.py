@@ -35,6 +35,7 @@ class Subject(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     institution_id = Column(UUID(as_uuid=True), ForeignKey('institutions.id'), nullable=False)
     department_id = Column(UUID(as_uuid=True), ForeignKey('departments.id'), nullable=False)
+    program_id = Column(UUID(as_uuid=True), ForeignKey('programs.id'), nullable=True)
     code = Column(String(50), nullable=False)
     name = Column(String(255), nullable=False)
     semester = Column(Integer, nullable=False, default=1)

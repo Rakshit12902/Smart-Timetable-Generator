@@ -1,7 +1,8 @@
-import { Users, Mail, Phone, Briefcase, Plus, MoreVertical, Edit2, Trash2, ArrowRight, Building2, UserCircle, BookOpen, CheckCircle2, Search, Cpu, Code, PenTool, Microscope, Atom, UserCheck, ShieldAlert } from 'lucide-react';
+import { Users, Mail, Phone, Briefcase, Plus, MoreVertical, Edit2, Trash2, ArrowRight, Building2, UserCircle, BookOpen, CheckCircle2, Search, Cpu, Code, PenTool, Microscope, Atom, UserCheck, ShieldAlert, FileSpreadsheet } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import Modal from '../components/Modal';
+import ExcelImportModal from '../components/ExcelImportModal';
 import SearchableSelect from '../components/SearchableSelect';
 import { fetchApi, DEFAULT_INSTITUTION_ID } from '../api';
 import { useAuthStore } from '../store/authStore';
@@ -12,6 +13,7 @@ export default function Faculty() {
   const [subjects, setSubjects] = useState<any[]>([]);
   
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -61,18 +63,19 @@ export default function Faculty() {
     e.preventDefault();
     
     try {
-      const payload = {
+      const payload: any = {
         employee_code: newCode,
         first_name: newFirstName,
         last_name: newLastName,
         email: newEmail,
         designation: newDesignation,
-        institution_id: DEFAULT_INSTITUTION_ID,
-        department_id: departmentId,
         subject_ids: selectedSubjectIds,
         max_weekly_load: parseInt(maxWeeklyLoad, 10),
         max_consecutive_classes: parseInt(maxConsecutive, 10)
       };
+      if (departmentId) {
+        payload.department_id = departmentId;
+      }
 
       if (editingId) {
         await fetchApi(`/faculty/${editingId}`, { method: 'PUT', body: JSON.stringify(payload) });
@@ -144,12 +147,20 @@ export default function Faculty() {
           <h1 className="text-3xl font-bold text-on-surface tracking-tight">Faculty Directory</h1>
           <p className="text-sm text-on-surface-variant mt-1">Manage teaching staff, subjects, and scheduling limits.</p>
         </div>
-        <button 
-          onClick={() => { resetForm(); setIsModalOpen(true); }}
-          className="flex items-center gap-2 bg-primary text-on-primary px-4 py-2 rounded-xl font-medium hover:bg-primary/90 shadow-sm transition-all active:scale-95"
-        >
-          <Plus className="w-4 h-4" /> Add Faculty
-        </button>
+        <div className="flex items-center gap-2">
+          <button 
+            onClick={() => setIsImportModalOpen(true)}
+            className="flex items-center gap-2 bg-surface-container-high text-on-surface px-4 py-2 rounded-xl font-medium hover:bg-surface-container-highest shadow-sm transition-all active:scale-95 border border-outline-variant/30"
+          >
+            <FileSpreadsheet className="w-4 h-4" /> Import Excel
+          </button>
+          <button 
+            onClick={() => { resetForm(); setIsModalOpen(true); }}
+            className="flex items-center gap-2 bg-primary text-on-primary px-4 py-2 rounded-xl font-medium hover:bg-primary/90 shadow-sm transition-all active:scale-95"
+          >
+            <Plus className="w-4 h-4" /> Add Faculty
+          </button>
+        </div>
       </div>
 
       <div className="bg-surface-container border border-outline-variant/30 rounded-2xl shadow-none overflow-hidden p-6">
@@ -402,6 +413,13 @@ export default function Faculty() {
           </div>
         </form>
       </Modal>
+
+      <ExcelImportModal
+        isOpen={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
+        entityName="Faculty"
+        onSuccess={loadFaculty}
+      />
     </div>
   );
 }

@@ -14,7 +14,12 @@ router = APIRouter()
 
 @router.get("/", response_model=List[RoomResponse])
 async def read_rooms(skip: int = 0, limit: int = 100, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
-    result = await db.execute(select(Room).where(Room.institution_id == current_user.institution_id).where(Room.deleted_at == None).offset(skip).limit(limit))
+    query = select(Room).where(Room.institution_id == current_user.institution_id).where(Room.deleted_at == None)
+    role_val = str(getattr(current_user.role, 'value', current_user.role))
+    if role_val in ["ADMIN", "DEPT_ADMIN"] and current_user.department_id:
+        query = query.where(Room.department_id == current_user.department_id)
+        
+    result = await db.execute(query.offset(skip).limit(limit))
     rooms = result.scalars().all()
     return rooms
 
@@ -22,6 +27,8 @@ async def read_rooms(skip: int = 0, limit: int = 100, db: AsyncSession = Depends
 async def create_room(room: RoomCreate, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
     data = room.model_dump()
     data["institution_id"] = current_user.institution_id
+    if not data.get("department_id") and current_user.department_id:
+        data["department_id"] = current_user.department_id
     db_room = Room(**data)
     db.add(db_room)
     await db.commit()
@@ -47,6 +54,9 @@ async def update_room(room_id: UUID, room: RoomCreate, db: AsyncSession = Depend
     
     for key, value in room.model_dump().items():
         setattr(db_room, key, value)
+        
+    if not db_room.department_id and current_user.department_id:
+        db_room.department_id = current_user.department_id
     
     await db.commit()
     await db.refresh(db_room)

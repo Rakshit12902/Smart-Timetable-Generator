@@ -47,6 +47,16 @@ export default function FacultyDashboard() {
     );
   }
 
+  if (!data || !data.faculty) {
+    return (
+      <div className="p-6 max-w-7xl mx-auto">
+        <div className="bg-surface-container p-6 rounded-2xl text-center text-on-surface-variant">
+          No dashboard data available for this profile.
+        </div>
+      </div>
+    );
+  }
+
   const { faculty, stats, next_class } = data;
 
   return (
@@ -125,12 +135,12 @@ export default function FacultyDashboard() {
                 <span className="font-medium text-on-surface text-sm">Update Availability</span>
                 <ArrowRight className="w-4 h-4 text-outline group-hover:text-primary group-hover:translate-x-1 transition-all" />
               </Link>
-              <Link to="/preferences" className="w-full flex items-center justify-between p-4 rounded-2xl bg-surface-container hover:bg-surface-container-high transition-colors group border border-outline-variant/10">
-                <span className="font-medium text-on-surface text-sm">Set Preferences</span>
+              <Link to="/requests/change" className="w-full flex items-center justify-between p-4 rounded-2xl bg-surface-container hover:bg-surface-container-high transition-colors group border border-outline-variant/10">
+                <span className="font-medium text-on-surface text-sm">Request Class Swap</span>
                 <ArrowRight className="w-4 h-4 text-outline group-hover:text-primary group-hover:translate-x-1 transition-all" />
               </Link>
-              <Link to="/requests/issue" className="w-full flex items-center justify-between p-4 rounded-2xl bg-surface-container hover:bg-surface-container-high transition-colors group border border-outline-variant/10">
-                <span className="font-medium text-on-surface text-sm">Report Timetable Issue</span>
+              <Link to="/settings" className="w-full flex items-center justify-between p-4 rounded-2xl bg-surface-container hover:bg-surface-container-high transition-colors group border border-outline-variant/10">
+                <span className="font-medium text-on-surface text-sm">Settings & Theme</span>
                 <ArrowRight className="w-4 h-4 text-outline group-hover:text-primary group-hover:translate-x-1 transition-all" />
               </Link>
             </div>

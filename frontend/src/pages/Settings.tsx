@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
-import { Shield, Sliders, Cpu, Save, BookOpen, Clock, Users, BookMarked } from 'lucide-react';
+import { Shield, Sliders, Cpu, BookOpen, Users } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
+import { fetchApi } from '../api';
 import SuperAdminSettings from './SuperAdminSettings';
 
 export default function Settings() {
@@ -46,8 +47,16 @@ export default function Settings() {
   }, [solverTime, notifications, smsAlerts, themePref]);
 
   // Derived user details
-  const userName = user ? `${user.firstName} ${user.lastName}` : (contextName || 'Administrator');
+  const userName = user ? `${user.first_name || user.firstName || ''} ${user.last_name || user.lastName || ''}`.trim() : (contextName || 'Administrator');
   const email = user?.email || 'admin@college.edu';
+
+  const [statsData, setStatsData] = useState<any>(null);
+
+  useEffect(() => {
+    if (role === 'Admin') {
+      fetchApi('/analytics/admin/stats').then(setStatsData).catch(console.error);
+    }
+  }, [role]);
 
   // Dynamic stats based on role
   const renderStats = () => {
@@ -55,25 +64,12 @@ export default function Settings() {
       return (
         <>
           <div className="flex flex-col items-center w-1/2 border-r border-outline-variant/30">
-            <span className="text-xl font-black text-on-surface">12</span>
-            <span className="text-xs text-on-surface-variant font-semibold mt-1">Schedules</span>
+            <span className="text-xl font-black text-on-surface">{statsData?.activeTimetables ?? 0}</span>
+            <span className="text-xs text-on-surface-variant font-semibold mt-1">Active Schedules</span>
           </div>
           <div className="flex flex-col items-center w-1/2">
-            <span className="text-xl font-black text-on-surface">99%</span>
-            <span className="text-xs text-on-surface-variant font-semibold mt-1">Efficiency</span>
-          </div>
-        </>
-      );
-    } else if (role === 'Faculty') {
-      return (
-        <>
-          <div className="flex flex-col items-center w-1/2 border-r border-outline-variant/30">
-            <span className="text-xl font-black text-on-surface">18</span>
-            <span className="text-xs text-on-surface-variant font-semibold mt-1">Weekly Hrs</span>
-          </div>
-          <div className="flex flex-col items-center w-1/2">
-            <span className="text-xl font-black text-on-surface">4</span>
-            <span className="text-xs text-on-surface-variant font-semibold mt-1">Allocations</span>
+            <span className="text-xl font-black text-on-surface">{statsData?.faculty ?? 0}</span>
+            <span className="text-xs text-on-surface-variant font-semibold mt-1">Faculty</span>
           </div>
         </>
       );
@@ -81,12 +77,12 @@ export default function Settings() {
       return (
         <>
           <div className="flex flex-col items-center w-1/2 border-r border-outline-variant/30">
-            <span className="text-xl font-black text-on-surface">32</span>
-            <span className="text-xs text-on-surface-variant font-semibold mt-1">Total Classes</span>
+            <span className="text-xl font-black text-on-surface">Active</span>
+            <span className="text-xs text-on-surface-variant font-semibold mt-1">Status</span>
           </div>
           <div className="flex flex-col items-center w-1/2">
-            <span className="text-xl font-black text-on-surface">5</span>
-            <span className="text-xs text-on-surface-variant font-semibold mt-1">Subjects</span>
+            <span className="text-xl font-black text-on-surface">Faculty</span>
+            <span className="text-xs text-on-surface-variant font-semibold mt-1">Role</span>
           </div>
         </>
       );

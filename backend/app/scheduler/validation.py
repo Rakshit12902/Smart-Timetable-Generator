@@ -70,6 +70,7 @@ async def validate_move(
     day_overlap_query = await db.execute(
         select(TimetableEntry).where(
             and_(
+                TimetableEntry.institution_id == entry.institution_id,
                 TimetableEntry.day_of_week == new_day,
                 TimetableEntry.id != uuid.UUID(entry_id),
                 TimetableEntry.deleted_at == None

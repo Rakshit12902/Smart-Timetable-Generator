@@ -46,10 +46,15 @@ async def delete_semester(semester_id: UUID, db: AsyncSession = Depends(get_db),
 
 @router.put("/semesters/{semester_id}", response_model=SemesterResponse)
 async def update_semester(semester_id: UUID, semester: SemesterCreate, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
+    from app.models.core import Program
     result = await db.execute(select(Semester).where(Semester.institution_id == current_user.institution_id).where(Semester.id == semester_id))
     db_semester = result.scalars().first()
     if not db_semester:
         raise HTTPException(status_code=404, detail="Semester not found")
+        
+    prog_res = await db.execute(select(Program).where(Program.institution_id == current_user.institution_id).where(Program.id == semester.program_id))
+    if not prog_res.scalars().first():
+        raise HTTPException(status_code=400, detail="Program not found in your institution")
     
     for key, value in semester.model_dump(exclude={'institution_id'}).items():
         setattr(db_semester, key, value)
@@ -76,6 +81,10 @@ async def read_sections(skip: int = 0, limit: int = 100, db: AsyncSession = Depe
 async def create_section(section: SectionCreate, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_active_user)):
     from app.models.user import RoleEnum
     import uuid
+    
+    sem_res = await db.execute(select(Semester).where(Semester.institution_id == current_user.institution_id).where(Semester.id == section.semester_id))
+    if not sem_res.scalars().first():
+        raise HTTPException(status_code=400, detail="Semester not found in your institution")
     
     # Create the user account for this section (for student login)
     new_user = User(
@@ -121,6 +130,10 @@ async def update_section(section_id: UUID, section: SectionCreate, db: AsyncSess
     db_section = result.scalars().first()
     if not db_section:
         raise HTTPException(status_code=404, detail="Section not found")
+        
+    sem_res = await db.execute(select(Semester).where(Semester.institution_id == current_user.institution_id).where(Semester.id == section.semester_id))
+    if not sem_res.scalars().first():
+        raise HTTPException(status_code=400, detail="Semester not found in your institution")
     
     for key, value in section.model_dump(exclude={'institution_id'}).items():
         setattr(db_section, key, value)
